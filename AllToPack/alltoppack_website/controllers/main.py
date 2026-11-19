@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 import base64
+import io
 import json
 import re
 import subprocess
@@ -12,6 +13,11 @@ from odoo.tools import html_escape
 from odoo.tools.misc import find_in_path
 from markupsafe import Markup
 from odoo.addons.website_sale.controllers.main import WebsiteSale
+
+try:
+    from PIL import Image
+except ImportError:
+    Image = None
 
 
 def _prepare_svg_for_pdf(svg_text, target_width_px=1000):
@@ -52,21 +58,105 @@ def _prepare_svg_for_pdf(svg_text, target_width_px=1000):
     return svg_text, width, height
 
 
-def _svg_to_pdf_bytes(svg_text):
-    """Converte um SVG (string) em PDF (bytes) via wkhtmltopdf."""
+def _downscale_data_url(data_url, target_w_px, target_h_px):
+    """Redimensiona/recomprime um data URI raster para o tamanho de exibição
+    real no PDF (em px do documento final).
+
+    O motor Qt WebKit do wkhtmltopdf falha a carregar <img src="data:..."> ou
+    <image> quando o data URI é grande (ex. logos originais de várias
+    centenas de KB, resolução muito superior ao necessário no PDF) — o
+    resultado é um ícone de "imagem quebrada" em vez do logo. Redimensionar
+    para o tamanho real de exibição (tipicamente poucas centenas de px) e
+    recomprimir como JPEG reduz o data URI para poucos KB, dentro do limite
+    que o motor consegue carregar.
+    """
+    if Image is None or not data_url.startswith('data:image/'):
+        return data_url
+    try:
+        header, b64_data = data_url.split(',', 1)
+        raw = base64.b64decode(b64_data)
+        img = Image.open(io.BytesIO(raw))
+        img.load()
+        w = max(1, int(round(target_w_px)))
+        h = max(1, int(round(target_h_px)))
+        # Margem de 2x para não perder nitidez em ecrãs/zoom do PDF.
+        img = img.convert('RGBA')
+        img.thumbnail((w * 2, h * 2), Image.LANCZOS)
+        bg = Image.new('RGB', img.size, (255, 255, 255))
+        bg.paste(img, mask=img.split()[3])
+        out = io.BytesIO()
+        bg.save(out, format='JPEG', quality=85, optimize=True)
+        return 'data:image/jpeg;base64,%s' % base64.b64encode(out.getvalue()).decode('ascii')
+    except Exception:
+        return data_url
+
+
+def _extract_raster_images_to_overlays(svg_text, target_width_px, orig_width, orig_height):
+    """Remove do SVG os <image href="data:image/{png,jpeg,...};..."> (logos
+    raster) e devolve (svg_sem_essas_images, lista_de_divs_overlay_html).
+
+    O motor Qt WebKit do wkhtmltopdf não renderiza <image>/<foreignObject>
+    com data URIs raster razoavelmente grandes quando estão dentro de um
+    <svg> (sai em branco no PDF, mesmo que o mesmo data URI funcione
+    perfeitamente num <img> HTML normal). Para contornar isto, extraímos
+    esses elementos do SVG e desenhamo-los como <img> HTML sobrepostos via
+    CSS absolute, na mesma posição/escala, por cima do SVG (que mantém só
+    o traçado do dieline + os logos vectoriais, que esses sim renderizam
+    bem inline).
+
+    :param target_width_px: largura final (px) a que o SVG vai ser
+        escalado em _prepare_svg_for_pdf — necessário para converter as
+        coordenadas x/y/width/height (em px do SVG original) para px do
+        documento HTML final.
+    """
+    if not orig_width or not orig_height:
+        return svg_text, []
+    scale = target_width_px / orig_width
+
+    pattern = re.compile(
+        r'<image\s+href="(data:image/(?!svg\+xml)[^"]+)"\s+'
+        r'x="([\-\d.]+)"\s+y="([\-\d.]+)"\s+width="([\d.]+)"\s+height="([\d.]+)"'
+        r'(\s+transform="rotate\(([\-\d.]+)\s+([\-\d.]+)\s+([\-\d.]+)\)")?'
+        r'[^/]*/>'
+    )
+
+    overlays = []
+
+    def _repl(m):
+        href, x, y, w, h = m.group(1), float(m.group(2)), float(m.group(3)), float(m.group(4)), float(m.group(5))
+        rot, rcx, rcy = m.group(7), m.group(8), m.group(9)
+        sx, sy, sw, sh = x * scale, y * scale, w * scale, h * scale
+        transform = ''
+        if rot:
+            # O Qt WebKit do wkhtmltopdf só aplica rotação em <img> com o
+            # prefixo -webkit- (a propriedade CSS3 "transform" sem prefixo
+            # é ignorada nesta versão).
+            scx, scy = float(rcx) * scale, float(rcy) * scale
+            transform = (
+                ' -webkit-transform:rotate(%sdeg); -webkit-transform-origin:%gpx %gpx;'
+            ) % (rot, scx - sx, scy - sy)
+        small_href = _downscale_data_url(href, sw, sh)
+        overlays.append(
+            '<img src="%s" style="position:absolute;left:%gpx;top:%gpx;width:%gpx;height:%gpx;%s"/>'
+            % (small_href, sx, sy, sw, sh, transform)
+        )
+        return ''
+
+    svg_text = pattern.sub(_repl, svg_text)
+    return svg_text, overlays
+
+
+def _html_to_pdf_bytes(html, page_size_args):
+    """Converte um documento HTML completo em PDF (bytes) via wkhtmltopdf.
+
+    :param page_size_args: lista de argumentos CLI do wkhtmltopdf que
+        definem o tamanho/orientação da página (ex. ['--page-size', 'A4']
+        ou ['--page-width', '420mm', '--page-height', '297mm']).
+    """
     try:
         wkhtmltopdf_bin = find_in_path('wkhtmltopdf')
     except IOError:
         wkhtmltopdf_bin = 'wkhtmltopdf'
-
-    svg_text, width, height = _prepare_svg_for_pdf(svg_text)
-    landscape = bool(width and height and width > height)
-
-    html = (
-        '<!DOCTYPE html><html><head><meta charset="utf-8"/>'
-        '<style>*{margin:0;padding:0;}</style></head>'
-        '<body>' + svg_text + '</body></html>'
-    )
 
     html_fd, html_path = tempfile.mkstemp(suffix='.html', prefix='atp_dieline.tmp.')
     pdf_fd, pdf_path = tempfile.mkstemp(suffix='.pdf', prefix='atp_dieline.tmp.')
@@ -79,11 +169,7 @@ def _svg_to_pdf_bytes(svg_text):
             wkhtmltopdf_bin,
             '--quiet',
             '--enable-local-file-access',
-            '--page-size', 'A4',
-        ]
-        if landscape:
-            command_args += ['--orientation', 'Landscape']
-        command_args += [
+        ] + page_size_args + [
             '--margin-top', '5',
             '--margin-bottom', '5',
             '--margin-left', '5',
@@ -102,6 +188,122 @@ def _svg_to_pdf_bytes(svg_text):
                 os.unlink(path)
             except OSError:
                 pass
+
+
+def _svg_to_pdf_bytes(svg_text):
+    """Converte um SVG (string) do dieline em PDF (bytes) via wkhtmltopdf."""
+    svg_text, width, height = _prepare_svg_for_pdf(svg_text)
+    landscape = bool(width and height and width > height)
+
+    target_width_px = 1000
+    svg_text, overlays = _extract_raster_images_to_overlays(
+        svg_text, target_width_px, width, height)
+
+    overlay_html = ''.join(overlays)
+    target_height_px = (target_width_px * height / width) if width and height else target_width_px
+
+    head = (
+        '<!DOCTYPE html><html><head><meta charset="utf-8"/>'
+        '<style>*{margin:0;padding:0;}'
+        '.atp-pdf-wrap{position:relative;width:%gpx;height:%gpx;}'
+        '.atp-pdf-wrap img{display:block;}'
+        '</style></head><body><div class="atp-pdf-wrap">'
+    ) % (target_width_px, target_height_px)
+    html = head + svg_text + overlay_html + '</div></body></html>'
+
+    page_size_args = ['--page-size', 'A4']
+    if landscape:
+        page_size_args += ['--orientation', 'Landscape']
+    return _html_to_pdf_bytes(html, page_size_args)
+
+
+# Margem (mm) à volta do conjunto de logos na página de tamanho real.
+_LOGO_PAGE_MARGIN_MM = 20
+# Tamanhos de página ISO-A disponíveis (mm, retrato) para a página de logos —
+# escolhe-se o menor que couber o conjunto de logos à escala 1:1.
+_ISO_A_SIZES_MM = [
+    ('A4', 210, 297), ('A3', 297, 420), ('A2', 420, 594),
+    ('A1', 594, 841), ('A0', 841, 1189),
+]
+
+
+def _logos_real_size_pdf_bytes(logos):
+    """Gera uma página PDF com os logos dados desenhados à escala real
+    (1mm do logo = 1mm no papel), lado a lado, com legenda por logo.
+
+    :param logos: lista de dicts {dataUrl, widthMM, heightMM, label}
+    :return: bytes do PDF (1 página) ou None se não houver logos válidos.
+    """
+    items = [lg for lg in logos if lg.get('dataUrl') and lg.get('widthMM') and lg.get('heightMM')]
+    if not items:
+        return None
+
+    gap_mm = 15
+    label_h_mm = 8
+    total_w = sum(lg['widthMM'] for lg in items) + gap_mm * (len(items) - 1)
+    total_h = max(lg['heightMM'] for lg in items) + label_h_mm
+
+    content_w = total_w + _LOGO_PAGE_MARGIN_MM * 2
+    content_h = total_h + _LOGO_PAGE_MARGIN_MM * 2
+
+    page_w_mm = page_h_mm = None
+    for _name, pw, ph in _ISO_A_SIZES_MM:
+        # tenta em retrato e em paisagem, usa a 1ª orientação ISO que caiba
+        if content_w <= pw and content_h <= ph:
+            page_w_mm, page_h_mm = pw, ph
+            break
+        if content_w <= ph and content_h <= pw:
+            page_w_mm, page_h_mm = ph, pw
+            break
+    if page_w_mm is None:
+        # Maior que A0: usa o tamanho exacto do conteúdo (+ margem) como
+        # tamanho de página customizado.
+        page_w_mm, page_h_mm = content_w, content_h
+
+    # Posiciona os logos lado a lado, alinhados pela base, bloco centrado na página.
+    max_h = max(lg['heightMM'] for lg in items)
+    imgs_html = []
+    x_mm = (page_w_mm - total_w) / 2.0
+    y_base_mm = (page_h_mm - total_h) / 2.0
+    for lg in items:
+        w_mm, h_mm = lg['widthMM'], lg['heightMM']
+        small_href = _downscale_data_url(lg['dataUrl'], w_mm * 4, h_mm * 4)  # ~4px/mm (~100dpi)
+        y_mm = y_base_mm + (max_h - h_mm)
+        label = html_escape(lg.get('label') or '')
+        imgs_html.append(
+            '<div style="position:absolute;left:%gmm;top:%gmm;width:%gmm;">'
+            '<img src="%s" style="display:block;width:%gmm;height:%gmm;"/>'
+            '<div style="margin-top:2mm;font:3mm Arial,sans-serif;text-align:center;color:#333;">%s (%g × %g mm)</div>'
+            '</div>'
+            % (x_mm, y_mm, w_mm, small_href, w_mm, h_mm, label, w_mm, h_mm)
+        )
+        x_mm += w_mm + gap_mm
+
+    html = (
+        '<!DOCTYPE html><html><head><meta charset="utf-8"/>'
+        '<style>*{margin:0;padding:0;}body{position:relative;}</style>'
+        '</head><body>' + ''.join(imgs_html) + '</body></html>'
+    )
+    page_size_args = ['--page-width', '%gmm' % page_w_mm, '--page-height', '%gmm' % page_h_mm]
+    return _html_to_pdf_bytes(html, page_size_args)
+
+
+def _append_pdf_page(base_pdf_bytes, extra_pdf_bytes):
+    """Concatena as páginas de extra_pdf_bytes a seguir a base_pdf_bytes."""
+    if not extra_pdf_bytes:
+        return base_pdf_bytes
+    try:
+        from pypdf import PdfReader, PdfWriter
+        writer = PdfWriter()
+        for pdf_bytes in (base_pdf_bytes, extra_pdf_bytes):
+            reader = PdfReader(io.BytesIO(pdf_bytes))
+            for page in reader.pages:
+                writer.add_page(page)
+        out = io.BytesIO()
+        writer.write(out)
+        return out.getvalue()
+    except Exception:
+        return base_pdf_bytes
 
 
 def _scale_dieline_svg(svg_text, L0, W0, H0, L, W, H):
@@ -602,6 +804,28 @@ class DielineController(http.Controller):
         except Exception:
             return request.not_found()
 
+        try:
+            artwork = json.loads(rec.artwork_json or '{}')
+            prefix = '__logo__' if side == 'front' else '__logo_back__'
+            logos = []
+            for key, lg in artwork.items():
+                if not key.startswith(prefix) or not lg or not lg.get('dataUrl'):
+                    continue
+                size_mm = float(lg.get('sizeMM', 0) or 0)
+                aspect = float(lg.get('aspect', 1) or 1)
+                if size_mm <= 0:
+                    continue
+                logos.append({
+                    'dataUrl': lg['dataUrl'],
+                    'widthMM': size_mm,
+                    'heightMM': size_mm * aspect,
+                    'label': lg.get('panelKey') or key,
+                })
+            logos_pdf = _logos_real_size_pdf_bytes(logos)
+            pdf_data = _append_pdf_page(pdf_data, logos_pdf)
+        except Exception:
+            pass
+
         fname = 'dieline_%s_%d.pdf' % (side, config_id)
         return request.make_response(pdf_data, headers=[
             ('Content-Type', 'application/pdf'),
@@ -671,8 +895,13 @@ def _logo_dataurl_to_svg_element(data_url, x, y, w, h, rot_attr=''):
     Qt WebKit usado pelo wkhtmltopdf não renderiza SVG-dentro-de-SVG
     referenciado via data URI em <image> (sai em branco no PDF), mas
     processa normalmente SVG nativo inline.
-    Para logos raster (PNG/JPEG), <image href="data:..."> funciona bem e
-    mantém-se o comportamento original.
+    Para logos raster (PNG/JPEG), <image href="data:..."> funciona bem
+    (neste SVG servido diretamente ao browser). NOTA: no caminho do PDF
+    (_svg_to_pdf_bytes), estes <image> raster são removidos do SVG e
+    substituídos por <img> HTML sobrepostos — ver
+    _extract_raster_images_to_overlays — porque o wkhtmltopdf não
+    renderiza <image> nem <foreignObject><img> com data URIs grandes
+    dentro de um <svg>.
     """
     if data_url.startswith('data:image/svg+xml'):
         try:

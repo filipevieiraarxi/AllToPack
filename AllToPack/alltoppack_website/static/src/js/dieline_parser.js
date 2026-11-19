@@ -705,22 +705,52 @@
             });
         }
 
-        /* ag=0 raiz + paredes, ag=1 abas de baixo, ag=2 abas de cima */
+        /* ag=0 raiz + paredes do tubo.
+           Abas (flaps): primeiro o par de lados menores (W), depois o par de
+           lados maiores (L, que fecha por cima e cobre o par W) — tanto no
+           fundo como na tampa. Isso evita que os 4 flaps de um lado fechem
+           todos ao mesmo tempo e colidam entre si.
+           ag=1 fundo-W, ag=2 fundo-L, ag=3 topo-W, ag=4 topo-L */
+        var tubeWalls = nodes.filter(function(n) { return (adj[n.key]||[]).length >= 3; });
         var tubeYmin = Infinity, tubeYmax = -Infinity;
-        nodes.forEach(function(n) {
-            if ((adj[n.key]||[]).length >= 3) {
-                var b = bbox(n.points);
-                if (b.y0 < tubeYmin) tubeYmin = b.y0;
-                if (b.y1 > tubeYmax) tubeYmax = b.y1;
-            }
+        tubeWalls.forEach(function(n) {
+            var b = bbox(n.points);
+            if (b.y0 < tubeYmin) tubeYmin = b.y0;
+            if (b.y1 > tubeYmax) tubeYmax = b.y1;
         });
         var tubeYmid = (tubeYmin + tubeYmax) / 2;
+
+        /* Largura (ao longo do tubo) de cada parede → mediana separa L de W */
+        var wallWidths = tubeWalls.map(function(n) { return bbox(n.points).w; }).sort(function(a,b){ return a-b; });
+        var widthMid = wallWidths.length ? (wallWidths[0] + wallWidths[wallWidths.length-1]) / 2 : 0;
+        var wallWidthByKey = {};
+        tubeWalls.forEach(function(n) { wallWidthByKey[n.key] = bbox(n.points).w; });
+
+        /* Largura efetiva de uma aba = largura da parede-pai (tubo) de onde nasce */
+        function wallWidthOf(n) {
+            var cur = n, guard = 0;
+            while (cur && wallWidthByKey[cur.key] === undefined && guard++ < nodes.length) {
+                var pk = cur.parentKey;
+                cur = pk == null ? null : nodes.filter(function(m){ return m.key===pk; })[0];
+            }
+            return cur ? wallWidthByKey[cur.key] : bbox(n.points).w;
+        }
+
+        /* Caixa quadrada (L===W): não há par "menor" distinto — mantém as 4
+           abas de cada face no mesmo grupo (fecho simultâneo, como antes). */
+        var isSquareTube = wallWidths.length > 0 &&
+            (wallWidths[wallWidths.length - 1] - wallWidths[0]) < 1e-3;
+
         nodes.forEach(function(n) {
             n.foldSign = -1;
             if (n.parentKey == null)               n.animGroup = 0;
             else if ((adj[n.key]||[]).length >= 3) n.animGroup = 0;
-            else if (polyCentroid(n.points).y > tubeYmid) n.animGroup = 1; /* baixo primeiro */
-            else                                   n.animGroup = 2; /* cima depois */
+            else {
+                var isBottom = polyCentroid(n.points).y > tubeYmid;
+                var isMinor  = !isSquareTube && wallWidthOf(n) <= widthMid; /* lado W (menor) */
+                if (isBottom)      n.animGroup = isMinor ? 1 : 2; /* fundo: W depois L */
+                else               n.animGroup = isMinor ? 3 : 4; /* topo: W depois L */
+            }
         });
     }
 

@@ -48,15 +48,28 @@
     /* Viewport: pan + zoom sobre o canvas */
     var vp = { ox: 0, oy: 0, scale: 1 };
 
-    /* Face activa: 'front' (outer) ou 'back' (inner) */
-    var activeSide = 'front';
+    /* Face activa: 'front' (outer) ou 'back' (inner).
+       NOTA: fisicamente, na maioria dos painéis (todos exceto o root), é a
+       mesh _inner que fica voltada para o exterior da caixa montada em 3D
+       (ver comentário em _resolveRootSuffix, dieline_engine.js) — por isso
+       o default visível ao utilizador como "Exterior" corresponde a
+       activeSide='back' (side:'inner'), não 'front'. Confirmado
+       empiricamente: side:'outer' coloca o logo no interior físico. */
+    var activeSide = 'back';
 
     /* Logos por face: { front: [...], back: [...] } */
     var logos = { front: [], back: [] };
 
+    /* Avisa a UI (sidebar) de que a lista de logos da face activa, ou qual
+       está seleccionado, mudou — para redesenhar a lista "Logos nesta face". */
+    function notifyLogosChanged() {
+        window.dispatchEvent(new CustomEvent('atp:logos-changed'));
+    }
+
     /* Logo seleccionado/arrastado */
     var selected = null;  /* referência ao objecto logo */
     var dragState = null; /* { logo, startCanvasX, startCanvasY, startS, startD } */
+    var resizeState = null; /* { logo, corner, startSizeMM, startDist } — arrasto num handle de canto */
 
     /* Número de mm por unidade SVG-px */
     function pxToMm(px) { return geo ? px / (geo.unit || 1) : px; }
@@ -183,6 +196,34 @@
         for (var i = geo.nodes.length - 1; i >= 0; i--) {
             var n = geo.nodes[i];
             if (pointInPolygon(sx, sy, n.points)) return n;
+        }
+        return null;
+    }
+
+    /* Handle de resize do logo seleccionado sob ponto SVG-px; null se nenhum.
+       Mesmos offsets de canto usados em drawLogo (wPx/2+2/vp.scale, etc.),
+       testados no referencial local do logo (centro na origem, desrodado). */
+    function resizeHandleAtSvg(sx, sy) {
+        if (!selected || !selected.img) return null;
+        var ctr = localToSvgPx(selected);
+        if (!ctr) return null;
+        var wPx = mmToPx(selected.sizeMM);
+        var aspect = selected.img.naturalHeight / (selected.img.naturalWidth || 1);
+        var hPx = wPx * aspect;
+        var dx = sx - ctr.x, dy = sy - ctr.y;
+        var rad = -selected.rot * Math.PI / 180;
+        var rx = dx * Math.cos(rad) - dy * Math.sin(rad);
+        var ry = dx * Math.sin(rad) + dy * Math.cos(rad);
+        var hw = 6 / vp.scale;
+        var tol = hw * 1.5;
+        var corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+        for (var i = 0; i < corners.length; i++) {
+            var c = corners[i];
+            var hx = c[0] * (wPx / 2 + 2 / vp.scale);
+            var hy = c[1] * (hPx / 2 + 2 / vp.scale);
+            if (Math.abs(rx - hx) <= tol && Math.abs(ry - hy) <= tol) {
+                return { corner: c };
+            }
         }
         return null;
     }
@@ -534,10 +575,24 @@
             var cx = e.clientX - rect.left, cy = e.clientY - rect.top;
             var sp = canvasToSvg(cx, cy);
 
+            /* 0. Handle de resize do logo seleccionado? → iniciar resize */
+            var handle = resizeHandleAtSvg(sp.x, sp.y);
+            if (handle) {
+                var ctrR = localToSvgPx(selected);
+                resizeState = {
+                    logo: selected,
+                    startSizeMM: selected.sizeMM,
+                    startDist: ctrR ? Math.hypot(sp.x - ctrR.x, sp.y - ctrR.y) : 1,
+                };
+                e.preventDefault();
+                return;
+            }
+
             /* 1. Logo sob cursor? → iniciar drag */
             var lg = logoAtSvg(sp.x, sp.y);
             if (lg) {
                 selected = lg;
+                notifyLogosChanged();
                 /* Guardar posição SVG-px do centro no início do drag.
                    Durante o drag seguimos o cursor em SVG-px e reconvertemos
                    para o painel que estiver sob o cursor nesse instante. */
@@ -553,15 +608,16 @@
                 return;
             }
 
-            /* 2. Clique num painel sem logo */
+            /* 2. Clique num painel sem logo sob o cursor.
+               Um logo já colocado só se move por arrasto directo sobre ele
+               (passo 1) — clicar noutro painel NUNCA o reposiciona; serve
+               apenas para colocar um novo logo (se não houver nenhum
+               seleccionado e houver artwork pendente) ou para desseleccionar. */
             var node = panelAtSvg(sp.x, sp.y);
             if (node) {
                 if (selected) {
-                    /* Limpar todos os painéis pintados antes de mover */
-                    clearLogoTexture(selected);
-                    moveLogoToSvgPt(selected, node, sp.x, sp.y);
+                    selected = null;
                     updateLogoInfoPanel();
-                    applyLogoTexture(selected);
                     draw();
                 } else if (window._atpArtworkDataUrl) {
                     /* Sem logo seleccionado mas com imagem carregada → criar aqui */
@@ -588,6 +644,20 @@
         });
 
         window.addEventListener('mousemove', function (e) {
+            if (resizeState) {
+                var rectR = canvas.getBoundingClientRect();
+                var cxR = e.clientX - rectR.left, cyR = e.clientY - rectR.top;
+                var spR = canvasToSvg(cxR, cyR);
+                var ctrR = localToSvgPx(resizeState.logo);
+                if (ctrR && resizeState.startDist > 0) {
+                    var dist = Math.hypot(spR.x - ctrR.x, spR.y - ctrR.y);
+                    var factor = dist / resizeState.startDist;
+                    resizeState.logo.sizeMM = Math.max(5, Math.min(500, resizeState.startSizeMM * factor));
+                    updateLogoInfoPanel();
+                    draw();
+                }
+                return;
+            }
             if (dragState) {
                 var rect = canvas.getBoundingClientRect();
                 var cx = e.clientX - rect.left, cy = e.clientY - rect.top;
@@ -611,6 +681,10 @@
         });
 
         window.addEventListener('mouseup', function () {
+            if (resizeState) {
+                applyLogoTexture(resizeState.logo);
+            }
+            resizeState = null;
             if (dragState) {
                 /* Limpar todos os painéis que foram pintados antes do drag e reaplicar */
                 clearLogoTexture(dragState.logo);
@@ -761,8 +835,8 @@
         trimmed.src = out.toDataURL('image/png');
     }
 
-    /* Coloca o logo carregado centrado num node específico.
-       Se já existe um logo na face activa, substitui-o (um logo por face). */
+    /* Coloca o logo carregado centrado num node específico, ADICIONANDO-o
+       aos logos já existentes na face activa (vários logos por face). */
     function placePanelCenter(node) {
         if (!window._atpArtworkDataUrl) return;
         var rotEl = document.getElementById('atp-artwork-rot-label');
@@ -772,11 +846,12 @@
             trimImage(img, function (trimmed) {
                 var lg = logoDefaultForNode(node, trimmed, rot, window._atpArtworkDataUrl);
                 if (!lg) return;
-                /* Remover logos anteriores desta face do 3D e do array */
-                logos[activeSide].forEach(function (old) { clearLogoTexture(old); });
-                logos[activeSide] = [];
                 logos[activeSide].push(lg);
                 selected = lg;
+                /* Consumir o artwork pendente: o logo já foi colocado, por isso
+                   um clique seguinte não deve criar/mover nada — só um arrasto
+                   directo sobre o logo o deve reposicionar a partir de agora. */
+                window._atpArtworkDataUrl = null;
                 updateLogoInfoPanel();
                 applyLogoTexture(lg);
                 draw();
@@ -820,6 +895,37 @@
         }
     }
 
+    /* ── Lista de logos da face activa (para a sidebar "Logos nesta face") ── */
+    function getLogosSummary() {
+        var list = logos[activeSide];
+        return list.map(function (lg, i) {
+            return {
+                index: i, dataUrl: lg.dataUrl, panelKey: lg.panelKey,
+                selected: lg === selected, rot: lg.rot || 0, sizeMM: lg.sizeMM,
+            };
+        });
+    }
+
+    function selectLogoAt(index) {
+        var list = logos[activeSide];
+        var lg = list[index];
+        if (!lg) return;
+        selected = lg;
+        updateLogoInfoPanel();
+        draw();
+    }
+
+    function removeLogoAt(index) {
+        var list = logos[activeSide];
+        var lg = list[index];
+        if (!lg) return;
+        clearLogoTexture(lg);
+        list.splice(index, 1);
+        if (selected === lg) selected = null;
+        updateLogoInfoPanel();
+        draw();
+    }
+
     /* ── Remover logo seleccionado (chamado pelo template via removeBtn) ── */
     function removeSelected() {
         if (!selected) return;
@@ -836,6 +942,7 @@
 
     /* ── Painel de info do logo (cotas numéricas na sidebar) ──────── */
     function updateLogoInfoPanel() {
+        notifyLogosChanged();
         var panel = document.getElementById('atp-logo-info-panel');
         var card  = document.getElementById('atp-logo-info-card');
         if (!panel) return;
@@ -1062,6 +1169,9 @@
         resizeCanvas:    resizeCanvas,
         rotateLogo:      rotateLogo,
         scaleSelected:   scaleSelected,
+        getLogosSummary: getLogosSummary,
+        selectLogoAt:    selectLogoAt,
+        removeLogoAt:    removeLogoAt,
     };
 
     /* Boot imediato */

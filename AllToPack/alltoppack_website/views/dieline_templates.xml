@@ -28,10 +28,10 @@
                             <!-- 2D Logo compositor -->
                             <div id="atp-logo2d-view" class="atp-dl-logo2d-view" style="display:none">
                                 <div class="atp-logo2d-toolbar">
-                                    <button id="logo2d-side-back" class="atp-ctrl" title="Interior da caixa">
+                                    <button id="logo2d-side-back" class="atp-ctrl active" title="Exterior (frente física da caixa)">
                                         <i class="fa fa-square me-1"/>Exterior
                                     </button>
-                                    <button id="logo2d-side-front" class="atp-ctrl active" title="Exterior (frente física da caixa)">
+                                    <button id="logo2d-side-front" class="atp-ctrl" title="Interior da caixa">
                                         <i class="fa fa-square-o me-1"/>Interior
                                     </button>
                                     <span class="atp-ctrl-sep" style="margin:0 6px"/>
@@ -218,6 +218,11 @@
                                     <i class="fa fa-chevron-down atp-scard-chevron"/>
                                 </button>
                                 <div class="atp-scard-body" style="display:none">
+                                    <!-- Lista dos logos já colocados na face activa -->
+                                    <div id="atp-logo-list" style="display:none;margin-bottom:10px">
+                                        <div style="font-size:11px;color:#64748b;margin-bottom:6px;font-weight:600">LOGOS NESTA FACE</div>
+                                        <div id="atp-logo-list-items" style="display:flex;flex-direction:column;gap:4px"/>
+                                    </div>
                                     <!-- Pré-visualização e controlos do logo -->
                                     <div id="atp-artwork-panel">
                                         <img id="atp-artwork-preview" alt="preview"
@@ -415,9 +420,9 @@
             <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"/>
             <script src="/alltoppack_website/static/src/js/OrbitControls.js"/>
             <!-- Parser e geradores devem ser carregados antes do engine -->
-            <script src="/alltoppack_website/static/src/js/dieline_parser.js?v=8.33"/>
+            <script src="/alltoppack_website/static/src/js/dieline_parser.js?v=8.34"/>
             <script src="/alltoppack_website/static/src/js/dieline_engine.js?v=129"/>
-            <script src="/alltoppack_website/static/src/js/dieline_logo2d.js?v=2"/>
+            <script src="/alltoppack_website/static/src/js/dieline_logo2d.js?v=7"/>
 
             <script>
                 (function () {
@@ -543,6 +548,75 @@
                                 if (removeBtn)  removeBtn.style.display  = show ? '' : 'none';
                             }
 
+                            /* ── Lista "Logos nesta face" ──────────────────────────────
+                               Permite escolher (seleccionar) qualquer logo já colocado,
+                               em vez de ter de clicar nele diretamente no canvas. */
+                            var logoListWrap  = document.getElementById('atp-logo-list');
+                            var logoListItems = document.getElementById('atp-logo-list-items');
+
+                            function renderLogoList() {
+                                if (!logoListWrap || !logoListItems || !window.ATP_LOGO2D || !window.ATP_LOGO2D.getLogosSummary) return;
+                                var items = window.ATP_LOGO2D.getLogosSummary();
+                                logoListItems.innerHTML = '';
+                                if (!items.length) {
+                                    logoListWrap.style.display = 'none';
+                                    return;
+                                }
+                                logoListWrap.style.display = '';
+                                items.forEach(function (it) {
+                                    var row = document.createElement('div');
+                                    row.style.cssText = 'display:flex;align-items:center;gap:6px;padding:4px 6px;'
+                                        + 'border:1px solid ' + (it.selected ? '#0d9488' : '#e2e8f0') + ';'
+                                        + 'background:' + (it.selected ? '#f0fdfa' : '#f8fafc') + ';'
+                                        + 'border-radius:6px;cursor:pointer';
+                                    var thumb = document.createElement('img');
+                                    thumb.src = it.dataUrl || '';
+                                    thumb.style.cssText = 'width:28px;height:28px;object-fit:contain;flex:0 0 auto;background:#fff;border-radius:4px';
+                                    var label = document.createElement('span');
+                                    label.textContent = 'Logo ' + (it.index + 1) + (it.panelKey ? ' — ' + it.panelKey : '');
+                                    label.style.cssText = 'flex:1;font-size:12px;color:#334155;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+                                    var del = document.createElement('button');
+                                    del.innerHTML = '&#10005;';
+                                    del.title = 'Remover este logo';
+                                    del.style.cssText = 'background:none;border:none;color:#ef4444;cursor:pointer;font-size:12px;padding:2px 4px;flex:0 0 auto';
+                                    del.addEventListener('click', function (e) {
+                                        e.stopPropagation();
+                                        window.ATP_LOGO2D.removeLogoAt(it.index);
+                                    });
+                                    row.addEventListener('click', function () {
+                                        /* Sincronizar os controlos do card (preview, rotação,
+                                           escala) com o logo escolhido na lista — SEM tocar em
+                                           window._atpArtworkDataUrl, que só deve conter um logo
+                                           novo pendente de colocação, nunca um já colocado
+                                           (senão um clique num painel voltaria a criar outro). */
+                                        if (preview) preview.src = it.dataUrl;
+                                        rot = it.rot || 0;
+                                        if (rotLabel) rotLabel.textContent = rot + '°';
+                                        if (scaleLabel) scaleLabel.textContent = (it.sizeMM || 0) + 'mm';
+                                        showArtworkControls(true);
+                                        if (gotoBtn) gotoBtn.style.display = 'none';
+                                        window.ATP_LOGO2D.selectLogoAt(it.index);
+                                    });
+                                    row.appendChild(thumb);
+                                    row.appendChild(label);
+                                    row.appendChild(del);
+                                    logoListItems.appendChild(row);
+                                });
+                            }
+                            window.addEventListener('atp:logos-changed', renderLogoList);
+
+                            /* Muda para a vista Logo2D com a imagem escolhida (upload ou
+                               galeria) pendente — NÃO a coloca automaticamente num painel.
+                               O utilizador clica no painel do dieline onde quer o logo (um
+                               único clique coloca-o; depois disso só se move por arrasto
+                               directo sobre ele). Chamado automaticamente assim que um logo
+                               é escolhido, e também pelo botão "Posicionar no Dieline". */
+                            function gotoLogo2DAndPlace(dataUrl) {
+                                window._atpArtworkDataUrl = dataUrl;
+                                var btnLogo = document.getElementById('ctrl-logo2d');
+                                if (btnLogo) btnLogo.click();
+                            }
+
                             if (fileInput) {
                                 fileInput.addEventListener('change', function () {
                                     var file = fileInput.files[0];
@@ -557,6 +631,7 @@
                                         if (rotLabel) rotLabel.textContent = '0°';
                                         if (scaleLabel) scaleLabel.textContent = sizeMM + 'mm';
                                         showArtworkControls(true);
+                                        gotoLogo2DAndPlace(dataUrl, rot);
                                         /* Guardar automaticamente na galeria do cliente */
                                         fetch('/dieline/logo/upload', {
                                             method: 'POST',
@@ -603,16 +678,12 @@
                                 showArtworkControls(false);
                             });
 
-                            /* Botão "Posicionar no Dieline" — muda para vista Logo2D e coloca a imagem */
+                            /* Botão "Posicionar no Dieline" — atalho manual para voltar a
+                               colocar o logo actual na vista Logo2D (ex: depois de o remover
+                               do canvas sem trocar de logo escolhido). */
                             if (gotoBtn) {
                                 gotoBtn.addEventListener('click', function () {
-                                    var btnLogo = document.getElementById('ctrl-logo2d');
-                                    if (btnLogo) btnLogo.click();
-                                    setTimeout(function () {
-                                        if (window.ATP_LOGO2D &amp;&amp; window._atpArtworkDataUrl) {
-                                            window.ATP_LOGO2D.placeImage(window._atpArtworkDataUrl, rot);
-                                        }
-                                    }, 50);
+                                    gotoLogo2DAndPlace(window._atpArtworkDataUrl, rot);
                                 });
                             }
 
@@ -694,6 +765,7 @@
                                             rot = 0;
                                             if (rotLabel) rotLabel.textContent = '0°';
                                             showArtworkControls(true);
+                                            gotoLogo2DAndPlace(item.dataUrl, rot);
                                             galleryDiv.style.display = 'none';
                                             galleryOpen = false;
                                             galleryBtn.classList.remove('active');
