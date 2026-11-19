@@ -422,7 +422,7 @@
             <!-- Parser e geradores devem ser carregados antes do engine -->
             <script src="/alltoppack_website/static/src/js/dieline_parser.js?v=8.34"/>
             <script src="/alltoppack_website/static/src/js/dieline_engine.js?v=129"/>
-            <script src="/alltoppack_website/static/src/js/dieline_logo2d.js?v=7"/>
+            <script src="/alltoppack_website/static/src/js/dieline_logo2d.js?v=9"/>
 
             <script>
                 (function () {

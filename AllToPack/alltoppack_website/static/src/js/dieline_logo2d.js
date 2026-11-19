@@ -468,8 +468,13 @@
        Para cada direção, considera apenas painéis cuja banda perpendicular
        ao eixo se sobrepõe ao bbox do logo — assim cotas horizontais só
        alcançam painéis que estão na mesma faixa vertical, e vice-versa.
-       A sobreposição exige pelo menos 1px para evitar painéis adjacentes a tocar. */
-    function cotaExtremes(logoBbox) {
+       A sobreposição exige pelo menos 1px para evitar painéis adjacentes a tocar.
+
+       :param excludeLogo: se dado, os outros logos da face activa também
+           limitam os extremos (a cota pára na borda do logo vizinho em vez
+           de atravessar até ao extremo da caixa) — evita duas cotas
+           sobrepostas quando há vários logos em fila na mesma banda. */
+    function cotaExtremes(logoBbox, excludeLogo) {
         if (!geo) return null;
         var EPS = 1; /* px mínimo de sobreposição */
         var extMinX = logoBbox.minX, extMaxX = logoBbox.maxX;
@@ -495,13 +500,38 @@
                 if (pMaxY > extMaxY) extMaxY = pMaxY;
             }
         });
-        return { minX: extMinX, minY: extMinY, maxX: extMaxX, maxY: extMaxY };
+
+        var hitMinX = false, hitMaxX = false, hitMinY = false, hitMaxY = false;
+        if (excludeLogo) {
+            logos[activeSide].forEach(function (other) {
+                if (other === excludeLogo || !other.img) return;
+                var ob = logoBboxSvg(other);
+                if (!ob) return;
+                var overlapV = Math.min(ob.maxY, logoBbox.maxY) - Math.max(ob.minY, logoBbox.minY) > EPS;
+                var overlapH = Math.min(ob.maxX, logoBbox.maxX) - Math.max(ob.minX, logoBbox.minX) > EPS;
+                if (overlapV) {
+                    if (ob.maxX <= logoBbox.minX && ob.maxX > extMinX) { extMinX = ob.maxX; hitMinX = true; }
+                    if (ob.minX >= logoBbox.maxX && ob.minX < extMaxX) { extMaxX = ob.minX; hitMaxX = true; }
+                }
+                if (overlapH) {
+                    if (ob.maxY <= logoBbox.minY && ob.maxY > extMinY) { extMinY = ob.maxY; hitMinY = true; }
+                    if (ob.minY >= logoBbox.maxY && ob.minY < extMaxY) { extMaxY = ob.minY; hitMaxY = true; }
+                }
+            });
+        }
+        return {
+            minX: extMinX, minY: extMinY, maxX: extMaxX, maxY: extMaxY,
+            /* true quando o extremo bate noutro logo (não no limite da caixa) —
+               usado para omitir a cota direita/baixo quando ela é igual à
+               esquerda/cima já desenhada pelo logo vizinho do outro lado. */
+            hitMaxX: hitMaxX, hitMaxY: hitMaxY,
+        };
     }
 
     function drawDimensions(lg) {
         var bbox   = logoBboxSvg(lg);
         if (!bbox) return;
-        var ext = cotaExtremes(bbox);
+        var ext = cotaExtremes(bbox, lg);
         if (!ext) return;
 
         var u = geo ? (geo.unit || 1) : 1;
@@ -515,11 +545,14 @@
 
         function cp(sx, sy) { return svgToCanvas(sx, sy); }
 
-        /* seta aponta para o logo (from = extremo direcional, to = borde bbox logo) */
+        /* seta aponta para o logo (from = extremo direcional, to = borde bbox logo).
+           Right/bottom omitem-se quando batem num logo vizinho — essa mesma
+           cota (distância igual) já é desenhada como left/top pelo logo do
+           outro lado, por isso não se duplica a linha/valor. */
         drawDimLine(ctx, cp(ext.minX, midY), cp(bbox.minX, midY), dLeft,   'mm', 'left');
-        drawDimLine(ctx, cp(ext.maxX, midY), cp(bbox.maxX, midY), dRight,  'mm', 'right');
+        if (!ext.hitMaxX) drawDimLine(ctx, cp(ext.maxX, midY), cp(bbox.maxX, midY), dRight,  'mm', 'right');
         drawDimLine(ctx, cp(midX, ext.minY), cp(midX, bbox.minY), dTop,    'mm', 'top');
-        drawDimLine(ctx, cp(midX, ext.maxY), cp(midX, bbox.maxY), dBottom, 'mm', 'bottom');
+        if (!ext.hitMaxY) drawDimLine(ctx, cp(midX, ext.maxY), cp(midX, bbox.maxY), dBottom, 'mm', 'bottom');
     }
 
     function drawDimLine(ctx2, from, to, valueMm, unit, side) {
@@ -955,7 +988,7 @@
         if (!node) { if (card) card.style.display = 'none'; return; }
 
         var bbox   = logoBboxSvg(selected);
-        var ext    = bbox ? cotaExtremes(bbox) : null;
+        var ext    = bbox ? cotaExtremes(bbox, selected) : null;
         var u = geo ? (geo.unit || 1) : 1;
         var dLeft   = (bbox && ext) ? Math.max(0, (bbox.minX - ext.minX) / u) : 0;
         var dRight  = (bbox && ext) ? Math.max(0, (ext.maxX - bbox.maxX) / u) : 0;
@@ -1121,7 +1154,7 @@
                        as mesmas que o 2D desenha. Gravamos em SVG-px + valor mm
                        para o backend as reproduzir no download. */
                     var bbox = logoBboxSvg(lg);
-                    var ext  = bbox ? cotaExtremes(bbox) : null;
+                    var ext  = bbox ? cotaExtremes(bbox, lg) : null;
                     if (bbox && ext) {
                         entry.posDims = {
                             bbox: { minX: bbox.minX, maxX: bbox.maxX, minY: bbox.minY, maxY: bbox.maxY },

@@ -987,6 +987,57 @@ def _inject_logos_into_svg(svg_text, artwork, prod, rec):
             mx + px, my + py, stroke, lbl,
         )
 
+    # Pré-calcular o bbox escalado (SVG-px desta encomenda) de cada logo,
+    # para que as cotas entre logos vizinhos parem no logo mais próximo em
+    # vez de atravessarem até ao extremo da caixa/painel.
+    def _scale_pt(v, is_x):
+        return float(v) * (sx * vb_scale_x if is_x else sy * vb_scale_y)
+
+    all_bboxes = []
+    for logo in artwork.values():
+        pd = logo.get('posDims') if logo else None
+        bb = pd.get('bbox') if pd else None
+        if not bb:
+            continue
+        all_bboxes.append({
+            'minX': _scale_pt(bb['minX'], True),  'maxX': _scale_pt(bb['maxX'], True),
+            'minY': _scale_pt(bb['minY'], False), 'maxY': _scale_pt(bb['maxY'], False),
+        })
+
+    EPS = 1  # px mínimo de sobreposição para considerar "mesma banda"
+
+    def _clamp_ext_to_neighbors(b_minx, b_maxx, b_miny, b_maxy, e_minx, e_maxx, e_miny, e_maxy):
+        """Para cada direção, se outro logo bbox estiver no caminho (mesma
+        banda perpendicular, entre este logo e o extremo actual), aproxima
+        o extremo dessa direcção à borda mais próxima do logo vizinho.
+        Devolve também, por direcção, se o extremo bateu num logo vizinho
+        (True) ou se chegou ao limite real da caixa/painel (False) — usado
+        para não desenhar a mesma cota partilhada duas vezes (uma por cada
+        um dos dois logos adjacentes)."""
+        hit_min_x = hit_max_x = hit_min_y = hit_max_y = False
+        for ob in all_bboxes:
+            if ob['minX'] == b_minx and ob['maxX'] == b_maxx and ob['minY'] == b_miny and ob['maxY'] == b_maxy:
+                continue  # é o próprio logo
+            overlap_v = min(ob['maxY'], b_maxy) - max(ob['minY'], b_miny) > EPS
+            overlap_h = min(ob['maxX'], b_maxx) - max(ob['minX'], b_minx) > EPS
+            if overlap_v:
+                # Vizinho à esquerda: a sua borda direita fica entre e_minx e o logo
+                if ob['maxX'] <= b_minx and ob['maxX'] > e_minx:
+                    e_minx = ob['maxX']
+                    hit_min_x = True
+                # Vizinho à direita
+                if ob['minX'] >= b_maxx and ob['minX'] < e_maxx:
+                    e_maxx = ob['minX']
+                    hit_max_x = True
+            if overlap_h:
+                if ob['maxY'] <= b_miny and ob['maxY'] > e_miny:
+                    e_miny = ob['maxY']
+                    hit_min_y = True
+                if ob['minY'] >= b_maxy and ob['minY'] < e_maxy:
+                    e_maxy = ob['minY']
+                    hit_max_y = True
+        return e_minx, e_maxx, e_miny, e_maxy, hit_min_x, hit_max_x, hit_min_y, hit_max_y
+
     inject = []
     for _logo_key, logo in artwork.items():
         if not logo or not logo.get('dataUrl'):
@@ -1044,15 +1095,45 @@ def _inject_logos_into_svg(svg_text, artwork, prod, rec):
 
             b_minx, b_maxx = _sx(bb['minX']), _sx(bb['maxX'])
             b_miny, b_maxy = _sy(bb['minY']), _sy(bb['maxY'])
-            e_minx, e_maxx = _sx(ex['minX']), _sx(ex['maxX'])
-            e_miny, e_maxy = _sy(ex['minY']), _sy(ex['maxY'])
+            e_minx0, e_maxx0 = _sx(ex['minX']), _sx(ex['maxX'])
+            e_miny0, e_maxy0 = _sy(ex['minY']), _sy(ex['maxY'])
+            # Se outro logo estiver no caminho (mesma banda), a cota pára na
+            # borda desse logo em vez de atravessar até ao extremo da caixa —
+            # evita duas cotas sobrepostas quando há vários logos em fila.
+            (e_minx, e_maxx, e_miny, e_maxy,
+             hit_min_x, hit_max_x, hit_min_y, hit_max_y) = _clamp_ext_to_neighbors(
+                b_minx, b_maxx, b_miny, b_maxy, e_minx0, e_maxx0, e_miny0, e_maxy0)
             mid_x = (b_minx + b_maxx) / 2.0
             mid_y = (b_miny + b_maxy) / 2.0
-            # seta aponta para o logo (do extremo do painel até à borda do logo)
-            inject.append(dim_line_svg(e_minx, mid_y, b_minx, mid_y, pd.get('left', 0)))
-            inject.append(dim_line_svg(e_maxx, mid_y, b_maxx, mid_y, pd.get('right', 0)))
-            inject.append(dim_line_svg(mid_x, e_miny, mid_x, b_miny, pd.get('top', 0)))
-            inject.append(dim_line_svg(mid_x, e_maxy, mid_x, b_maxy, pd.get('bottom', 0)))
+
+            # px-finais por mm (constante para este logo): derivado da relação
+            # conhecida entre o valor em mm já gravado (pd.get(...), calculado
+            # no browser com geo.unit) e a distância em px ANTES do clamp aos
+            # vizinhos — assim não é preciso conhecer geo.unit aqui, e o
+            # resultado é exacto (não uma aproximação proporcional).
+            px_per_mm = None
+            for _lbl, _dist in ((pd.get('left', 0), b_minx - e_minx0),
+                                 (pd.get('right', 0), e_maxx0 - b_maxx),
+                                 (pd.get('top', 0), b_miny - e_miny0),
+                                 (pd.get('bottom', 0), e_maxy0 - b_maxy)):
+                if _lbl and _lbl > 1 and _dist > 1:
+                    px_per_mm = _dist / _lbl
+                    break
+
+            def _mm(dist_px):
+                return (dist_px / px_per_mm) if px_per_mm else 0
+
+            # seta aponta para o logo (do extremo/logo vizinho até à borda do logo).
+            # Left/top desenham-se sempre; right/bottom só quando NÃO batem num
+            # logo vizinho — quando batem, essa mesma cota (distância igual)
+            # já é desenhada como "left"/"top" pelo logo do outro lado, por
+            # isso omite-se aqui para não duplicar a linha/valor.
+            inject.append(dim_line_svg(e_minx, mid_y, b_minx, mid_y, _mm(b_minx - e_minx)))
+            if not hit_max_x:
+                inject.append(dim_line_svg(e_maxx, mid_y, b_maxx, mid_y, _mm(e_maxx - b_maxx)))
+            inject.append(dim_line_svg(mid_x, e_miny, mid_x, b_miny, _mm(b_miny - e_miny)))
+            if not hit_max_y:
+                inject.append(dim_line_svg(mid_x, e_maxy, mid_x, b_maxy, _mm(e_maxy - b_maxy)))
 
     if not inject:
         return svg_text
