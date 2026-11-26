@@ -14,16 +14,20 @@ AllToPack/
     ├── controllers/
     │   └── main.py                  # Todas as rotas HTTP (~5000 linhas)
     ├── views/
+    │   ├── header_footer_templates.xml # Header/footer globais (override website.layout)
     │   ├── templates.xml            # Homepage
     │   ├── packaging_templates.xml  # /produtos
     │   ├── shop_templates.xml       # /shop (com BoxFinder)
     │   ├── product_templates.xml    # Página de produto
+    │   ├── account_support_templates.xml # /apoio, /grandes-contas, /faq, /setores, etc.
     │   ├── dieline_templates.xml    # Configurador 3D (49KB, template principal)
     │   ├── product_backend_views.xml
     │   └── sale_order_dieline_views.xml
     ├── static/src/
     │   ├── css/
-    │   │   ├── style.css            # Classes globais .atp-*
+    │   │   ├── style.css            # Classes globais .atp-* + design tokens
+    │   │   ├── header_footer.css    # Header/footer globais
+    │   │   ├── cart_checkout.css    # Restyle do carrinho/checkout nativos
     │   │   └── dieline.css          # Layout full-screen do configurador
     │   └── js/
     │       ├── main.js              # Interatividade geral (BoxFinder, view toggle)
@@ -74,6 +78,13 @@ Galeria pessoal de logos por cliente:
 | `/dieline/logo/upload` | POST JSON | user | Upload logo para galeria |
 | `/dieline/logo/list` | POST JSON | user | Lista logos do utilizador |
 | `/dieline/logo/delete` | POST JSON | user | Remove logo da galeria |
+| `/apoio` | GET/POST | public | Contacto de apoio ao cliente (envia `mail.mail`) |
+| `/grandes-contas` | GET/POST | public | Formulário B2B de grandes quantidades |
+| `/seguir-encomenda` | GET/POST | public | Tracking de encomenda por nº + email (sem login) |
+| `/faq` | GET | public | Perguntas frequentes |
+| `/setores`, `/setores/<slug>` | GET | public | Soluções por setor (conteúdo fixo em `ATP_SECTORS`) |
+| `/embalagens-personalizadas` | GET | public | Landing de personalização → liga a `/dieline` |
+| `/solucoes-ecologicas`, `/guia-medidas`, `/devolucoes`, `/privacy`, `/sobre` | GET | public | Páginas institucionais estáticas |
 
 ### Funções auxiliares no controller
 - `_scale_dieline_svg(svg, L0, W0, H0, L, W, H)` — escala SVG de dimensões originais para novas, incluindo texto verde de cotas
@@ -163,6 +174,23 @@ Compositor 2D de logos. Renderiza o SVG dieline em canvas e permite posicionar l
 `website`, `website_sale`, `sale`
 
 ## Alterações Notáveis (não no git history)
+
+### Redesign All2Pack Design System (2026-11-25)
+Implementação completa do redesign baseado em exports Figma (PDFs em Downloads).
+- `header_footer_templates.xml` — override **global** de `website.layout` (`//header`, `//footer`
+  via `position="replace"`). Como `inherit_id` concorrentes com a mesma `priority` são aplicados
+  por ordem de `id` crescente (≈ ordem de instalação dos módulos), este override corre **depois**
+  dos templates nativos de header alternativo (`template_header_hamburger`, `_stretch`, `_vertical`,
+  etc.) — trocar o estilo de header no editor visual do Odoo deixa de ter qualquer efeito visível.
+  É intencional (substituição total), mas vale a pena saber se o cliente reportar isso como "bug".
+- `templates.xml` (homepage), `shop_templates.xml` (empty state), `product_templates.xml`
+  (barra de portes grátis + CTA "Personalizar" condicionado a `_is_add_to_cart_possible()`),
+  `account_support_templates.xml` (12 templates novos de apoio/conta/institucional).
+- Novo `SupportController` em `controllers/main.py`: formulários de contacto validam email com
+  `ATP_EMAIL_RE`; `/seguir-encomenda` usa `ATP_EMAIL_SAFE_ILIKE_RE` (sem `%`/`_`) antes de pesquisar
+  com `=ilike` — **nunca remover essa validação**, caso contrário a pesquisa com `sudo()` permite
+  wildcards SQL e expõe encomendas de outros clientes a quem souber/adivinhar o nº de encomenda.
+- Tokens de design (cores, espaçamento, PT Sans) centralizados em `:root` no topo de `style.css`.
 
 ### Múltiplos logos por face (2026-06-25)
 `dieline_logo2d.js` — `placePanelCenter()` passou de substituir para adicionar logo:

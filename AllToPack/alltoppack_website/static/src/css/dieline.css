@@ -246,10 +246,26 @@
 .atp-dim-unit {
     position: absolute;
     right: 7px;
-    bottom: 8px;
+    bottom: 26px;
     font-size: 10px;
     color: #94a3b8;
     pointer-events: none;
+}
+.atp-dim-max {
+    font-size: 9px;
+    color: #94a3b8;
+    text-align: center;
+}
+.atp-dim-error {
+    display: block;
+    margin-top: 8px;
+    padding: 7px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #b91c1c;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 7px;
 }
 
 /* Primary card button */

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'Website AllToPack',
-    'version': '18.0.1.1.0',
+    'version': '18.0.1.3.0',
     'category': 'Website',
     'summary': 'Landing page, products page, product page e dieline engine',
     'description': 'Módulo custom de website para AllToPack',
@@ -13,10 +13,12 @@
     ],
     'data': [
         'security/ir.model.access.csv',
+        'views/header_footer_templates.xml',
         'views/templates.xml',
         'views/packaging_templates.xml',
         'views/shop_templates.xml',
         'views/product_templates.xml',
+        'views/account_support_templates.xml',
         'views/dieline_templates.xml',
         'views/product_backend_views.xml',
         'views/sale_order_dieline_views.xml',
@@ -25,6 +27,8 @@
     'assets': {
         'web.assets_frontend': [
             'alltoppack_website/static/src/css/style.css',
+            'alltoppack_website/static/src/css/header_footer.css',
+            'alltoppack_website/static/src/css/cart_checkout.css',
             'alltoppack_website/static/src/css/dieline.css',
             'alltoppack_website/static/src/js/main.js',
         ],

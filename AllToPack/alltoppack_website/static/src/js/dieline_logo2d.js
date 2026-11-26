@@ -165,13 +165,32 @@
     }
 
     /* ── Transformações viewport ──────────────────────────────────── */
+    /* Largura do SVG (px) usada como eixo de espelhamento — ver nota sobre
+       activeSide='back' (Exterior) logo abaixo. */
+    function svgWidthPx() {
+        if (svgImg && svgImg.naturalWidth) return svgImg.naturalWidth;
+        if (geo && geo.nodes && geo.nodes.length) {
+            var maxX = -Infinity;
+            geo.nodes.forEach(function (n) { n.points.forEach(function (p) { if (p.x > maxX) maxX = p.x; }); });
+            return maxX > 0 ? maxX : 0;
+        }
+        return 0;
+    }
+    /* Exterior (activeSide='back') é fisicamente o lado de TRÁS da folha —
+       olhar para ele a partir da mesma vista do Interior inverte esquerda/
+       direita (como virar uma folha ao contrário), daí o espelhamento
+       horizontal em torno da largura total do SVG. Sem isto, abas como a
+       p10 do FEFCO_0201 aparecem no lado errado ao trocar de face. */
+    function isMirrored() { return activeSide === 'back'; }
+    function mirrorSvgX(sx) { return isMirrored() ? (svgWidthPx() - sx) : sx; }
     /* canvas px → SVG px */
     function canvasToSvg(cx, cy) {
-        return { x: (cx - vp.ox) / vp.scale, y: (cy - vp.oy) / vp.scale };
+        var x = (cx - vp.ox) / vp.scale;
+        return { x: mirrorSvgX(x), y: (cy - vp.oy) / vp.scale };
     }
     /* SVG px → canvas px */
     function svgToCanvas(sx, sy) {
-        return { x: sx * vp.scale + vp.ox, y: sy * vp.scale + vp.oy };
+        return { x: mirrorSvgX(sx) * vp.scale + vp.ox, y: sy * vp.scale + vp.oy };
     }
 
     /* ── Hit test ─────────────────────────────────────────────────── */
@@ -285,6 +304,14 @@
         ctx.save();
         ctx.translate(vp.ox, vp.oy);
         ctx.scale(vp.scale, vp.scale);
+        /* Exterior (activeSide='back'): espelhar horizontalmente — ver
+           mirrorSvgX/isMirrored acima. Mesma transformação aplicada em
+           coordenadas SVG, por isso drawImage/polígonos desenhados em
+           coords SVG "verdadeiras" ficam automaticamente espelhados. */
+        if (isMirrored()) {
+            ctx.translate(svgWidthPx(), 0);
+            ctx.scale(-1, 1);
+        }
 
         /* SVG de fundo */
         if (svgImg) {
@@ -351,6 +378,11 @@
         ctx.save();
         ctx.translate(ctr.x, ctr.y);
         ctx.rotate(lg.rot * Math.PI / 180);
+        /* O contexto pai pode já estar espelhado (ver draw(), isMirrored())
+           para posicionar corretamente a p10 e outras abas no lado certo —
+           mas a IMAGEM do logo em si (texto/arte) deve continuar legível,
+           não espelhada. Desfazer aqui, localmente, só o scale -1 em X. */
+        if (isMirrored()) ctx.scale(-1, 1);
 
         /* Sombra subtil */
         ctx.shadowColor = 'rgba(0,0,0,0.3)';
@@ -474,8 +506,15 @@
            limitam os extremos (a cota pára na borda do logo vizinho em vez
            de atravessar até ao extremo da caixa) — evita duas cotas
            sobrepostas quando há vários logos em fila na mesma banda. */
-    function cotaExtremes(logoBbox, excludeLogo) {
+    function cotaExtremes(logoBbox, excludeLogo, side) {
         if (!geo) return null;
+        /* Lado cujos logos vizinhos entram no cálculo — por omissão a face
+           atualmente visível no editor (activeSide). exportLogoState() passa
+           explicitamente a face de cada logo (face do loop ['front','back']),
+           não activeSide — senão, ao exportar AMBOS os lados de uma vez, os
+           logos do lado não visível testavam vizinhança contra os logos do
+           lado visível, produzindo cotas contaminadas entre lados. */
+        side = side || activeSide;
         var EPS = 1; /* px mínimo de sobreposição */
         var extMinX = logoBbox.minX, extMaxX = logoBbox.maxX;
         var extMinY = logoBbox.minY, extMaxY = logoBbox.maxY;
@@ -503,7 +542,7 @@
 
         var hitMinX = false, hitMaxX = false, hitMinY = false, hitMaxY = false;
         if (excludeLogo) {
-            logos[activeSide].forEach(function (other) {
+            logos[side].forEach(function (other) {
                 if (other === excludeLogo || !other.img) return;
                 var ob = logoBboxSvg(other);
                 if (!ob) return;
@@ -1154,7 +1193,7 @@
                        as mesmas que o 2D desenha. Gravamos em SVG-px + valor mm
                        para o backend as reproduzir no download. */
                     var bbox = logoBboxSvg(lg);
-                    var ext  = bbox ? cotaExtremes(bbox, lg) : null;
+                    var ext  = bbox ? cotaExtremes(bbox, lg, face) : null;
                     if (bbox && ext) {
                         entry.posDims = {
                             bbox: { minX: bbox.minX, maxX: bbox.maxX, minY: bbox.minY, maxY: bbox.maxY },

@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ============================================================
+         HEADER & FOOTER GLOBAIS — All2Pack Design System
+         Substitui o <header> e <footer> nativos do website.layout
+         em todo o site (todas as páginas, não só as do módulo).
+         ============================================================ -->
+    <template id="atp_layout" inherit_id="website.layout" name="AllToPack — Header/Footer">
+
+        <!-- Fonte PT Sans — link direto no &lt;head&gt;, nunca @import em CSS
+             (um @import no bundle concatenado do Odoo pode ficar truncado
+             por outros @import de fontes de outros módulos e invalidar todo
+             o resto da folha de estilo). -->
+        <xpath expr="//head/link[last()]" position="after">
+            <link rel="stylesheet"
+                  href="https://fonts.googleapis.com/css2?family=PT+Sans:ital,wght@0,400;0,700;1,400;1,700&amp;display=swap"/>
+        </xpath>
+
+        <!-- Barra de topo: portes grátis -->
+        <xpath expr="//header" position="before">
+            <div class="atp-topbar">
+                <div class="container atp-topbar__inner">
+                    <span class="atp-topbar__text">
+                        Portes grátis a partir de 200 € · Portugal continental
+                    </span>
+                </div>
+            </div>
+        </xpath>
+
+        <!-- Header completo -->
+        <xpath expr="//header" position="replace">
+            <header data-name="Header" t-att-data-extra-items-toggle-aria-label="extra_items_toggle_aria_label">
+                <nav class="atp-header navbar navbar-expand-lg">
+                    <div class="container atp-header__inner">
+
+                        <button class="atp-header__burger d-lg-none" type="button"
+                                data-bs-toggle="offcanvas" data-bs-target="#atp_mobile_menu"
+                                aria-label="Menu">
+                            <i class="fa fa-bars"/>
+                        </button>
+
+                        <div class="atp-header__brand">
+                            <t t-call="website.placeholder_header_brand"/>
+                        </div>
+
+                        <!-- Mega-menu "Descobrir" (desktop) -->
+                        <div class="atp-header__discover d-none d-lg-block">
+                            <div class="atp-discover dropdown">
+                                <button class="atp-discover__toggle dropdown-toggle" type="button"
+                                        data-bs-toggle="dropdown" aria-expanded="false">
+                                    Descobrir
+                                </button>
+                                <div class="dropdown-menu atp-discover__menu">
+                                    <a href="/shop" class="atp-discover__item">Todos os produtos</a>
+                                    <a href="/embalagens-personalizadas" class="atp-discover__item">
+                                        Embalagens personalizadas
+                                        <small>Proteja os seus produtos.</small>
+                                    </a>
+                                    <a href="/setores" class="atp-discover__item">
+                                        Soluções por setor
+                                        <small>Valorize a sua marca.</small>
+                                    </a>
+                                    <a href="/solucoes-ecologicas" class="atp-discover__item">
+                                        Soluções ecológicas
+                                        <small>Conheça a All2Pack.</small>
+                                    </a>
+                                    <a href="/grandes-contas" class="atp-discover__item">Grandes quantidades</a>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Pesquisa central -->
+                        <form action="/shop" method="get" class="atp-header__search d-none d-md-flex">
+                            <i class="fa fa-search atp-header__search-icon"/>
+                            <input type="text" name="search" class="atp-header__search-input"
+                                   placeholder="Que embalagem procura hoje?"/>
+                            <button type="submit" class="atp-header__search-submit" aria-label="Pesquisar">
+                                <i class="fa fa-arrow-right"/>
+                            </button>
+                        </form>
+
+                        <div class="atp-header__actions">
+                            <a href="/apoio" class="atp-header__action d-none d-xl-flex" title="Precisa de ajuda?">
+                                <i class="fa fa-question-circle"/>
+                                <span>Precisa de ajuda?<br/><strong>Fale connosco</strong></span>
+                            </a>
+                            <a href="/my/account" class="atp-header__action-icon" title="A minha conta">
+                                <i class="fa fa-user-o"/>
+                            </a>
+                            <ul class="atp-header__cart list-unstyled m-0">
+                                <t t-call="website_sale.header_cart_link">
+                                    <t t-set="_icon" t-value="True"/>
+                                    <t t-set="_text" t-value="False"/>
+                                    <t t-set="_item_class" t-value="''"/>
+                                    <t t-set="_link_class" t-value="'atp-header__action-icon'"/>
+                                    <t t-set="_icon_wrap_class" t-value="''"/>
+                                    <t t-set="_badge_class" t-value="'atp-header__cart-badge'"/>
+                                </t>
+                            </ul>
+                        </div>
+                    </div>
+                </nav>
+            </header>
+
+            <!-- Offcanvas mobile -->
+            <div class="offcanvas offcanvas-start atp-mobile-menu" tabindex="-1" id="atp_mobile_menu">
+                <div class="offcanvas-header">
+                    <div class="atp-header__brand">
+                        <t t-call="website.placeholder_header_brand"/>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fechar"/>
+                </div>
+                <div class="offcanvas-body">
+                    <form action="/shop" method="get" class="atp-header__search atp-header__search--mobile">
+                        <i class="fa fa-search atp-header__search-icon"/>
+                        <input type="text" name="search" class="atp-header__search-input"
+                               placeholder="Que embalagem procura hoje?"/>
+                    </form>
+                    <ul class="atp-mobile-menu__list">
+                        <li><a href="/shop">Todos os produtos</a></li>
+                        <li><a href="/embalagens-personalizadas">Embalagens personalizadas</a></li>
+                        <li><a href="/setores">Soluções por setor</a></li>
+                        <li><a href="/solucoes-ecologicas">Soluções ecológicas</a></li>
+                        <li><a href="/grandes-contas">Grandes quantidades</a></li>
+                    </ul>
+                    <ul class="atp-mobile-menu__list atp-mobile-menu__list--secondary">
+                        <li><a href="/apoio">Contactos e apoio</a></li>
+                        <li><a href="/faq">Perguntas frequentes</a></li>
+                        <li><a href="/my/account">A minha conta</a></li>
+                        <li><a href="/seguir-encomenda">Seguir encomenda</a></li>
+                        <li><a href="/devolucoes">Devoluções e reembolsos</a></li>
+                    </ul>
+                </div>
+            </div>
+        </xpath>
+
+        <!-- Footer completo -->
+        <xpath expr="//footer" position="replace">
+            <footer data-name="Footer" class="atp-footer o_colored_level o_cc">
+                <div class="container atp-footer__top">
+                    <div class="row g-4">
+                        <div class="col-6 col-lg-3">
+                            <h4 class="atp-footer__title">Descobrir</h4>
+                            <ul class="atp-footer__list">
+                                <li><a href="/shop">Todos os produtos</a></li>
+                                <li><a href="/embalagens-personalizadas">Embalagens personalizadas</a></li>
+                                <li><a href="/setores">Soluções por setor</a></li>
+                                <li><a href="/solucoes-ecologicas">Soluções ecológicas</a></li>
+                                <li><a href="/grandes-contas">Grandes quantidades</a></li>
+                            </ul>
+                        </div>
+                        <div class="col-6 col-lg-3">
+                            <h4 class="atp-footer__title">Estamos por perto</h4>
+                            <ul class="atp-footer__list">
+                                <li><a href="/apoio">Contactos e apoio</a></li>
+                                <li><a href="/faq">Perguntas frequentes</a></li>
+                                <li><a href="/my/account">A minha conta</a></li>
+                                <li><a href="/seguir-encomenda">Seguir encomenda</a></li>
+                                <li><a href="/devolucoes">Devoluções e reembolsos</a></li>
+                            </ul>
+                        </div>
+                        <div class="col-lg-6">
+                            <h4 class="atp-footer__title">Boas ideias, bem embaladas.</h4>
+                            <p class="atp-footer__text">Novidades e inspiração para o seu negócio.</p>
+                            <form action="/newsletter/subscribe" method="post" class="atp-footer__newsletter">
+                                <input type="email" name="email" class="atp-footer__newsletter-input"
+                                       placeholder="O seu email" required="required"/>
+                                <button type="submit" class="atp-footer__newsletter-submit">
+                                    <i class="fa fa-arrow-right"/>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                <div class="atp-footer__bottom o_footer_copyright o_colored_level o_cc">
+                    <div class="container atp-footer__bottom-inner">
+                        <span class="o_footer_copyright_name">
+                            © <span t-field="res_company.name">All2Pack</span>
+                        </span>
+                        <a href="/terms">Termos e condições</a>
+                        <a href="/privacy">Privacidade</a>
+                        <a href="/privacy">Cookies</a>
+                    </div>
+                </div>
+            </footer>
+        </xpath>
+    </template>
+
+    <!-- Banner de cookies -->
+    <template id="atp_cookies_bar" inherit_id="website.cookies_bar" name="AllToPack — Cookies Bar">
+        <xpath expr="//div[@id='website_cookies_bar']" position="attributes">
+            <attribute name="class" add="atp-cookies-bar" separator=" "/>
+        </xpath>
+    </template>
+
+</odoo>

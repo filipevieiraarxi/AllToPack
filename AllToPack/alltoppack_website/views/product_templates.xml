@@ -16,6 +16,34 @@
             </div>
         </xpath>
 
+        <!-- Barra "Faltam X€ para portes grátis" — logo abaixo do botão Adicionar ao carrinho -->
+        <xpath expr="//div[@id='o_wsale_cta_wrapper']" position="after">
+            <t t-set="atp_cart_order" t-value="website.sale_get_order()"/>
+            <div class="atp-freeshipping-bar mt-2 mb-1">
+                <t t-set="atp_remaining" t-value="200 - (atp_cart_order.amount_untaxed if atp_cart_order else 0)"/>
+                <p class="atp-freeshipping-bar__text mb-0" t-if="atp_remaining &gt; 0">
+                    Faltam <span t-esc="'%.2f' % atp_remaining"/> € para ter portes grátis.
+                </p>
+                <p class="atp-freeshipping-bar__text mb-0" t-else="">
+                    <i class="fa fa-check-circle me-1"/>Tem portes grátis nesta encomenda.
+                </p>
+                <p class="atp-freeshipping-bar__sub mb-0">Portugal continental · valor sem IVA</p>
+            </div>
+        </xpath>
+
+        <!-- "Esta embalagem pode ser a sua" — CTA para o configurador 3D -->
+        <xpath expr="//t[@t-call='website_sale.product_accordion']" position="before">
+            <div class="atp-dieline-cta my-4" t-if="product.box_dieline_svg and product._is_add_to_cart_possible()">
+                <div class="atp-dieline-cta__text">
+                    <h4 class="atp-dieline-cta__title">Esta embalagem pode ser a sua.</h4>
+                    <p class="atp-dieline-cta__subtitle mb-0">Adicione a identidade da sua marca.</p>
+                </div>
+                <a t-att-href="'/dieline?product_id=%d' % product.id" class="btn atp-btn-primary">
+                    Personalizar
+                </a>
+            </div>
+        </xpath>
+
         <!-- Blocos de info no fim da página -->
         <xpath expr="//div[@id='wrap']" position="inside">
             <div class="atp-product-extra container py-4">

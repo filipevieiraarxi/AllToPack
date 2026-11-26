@@ -1,0 +1,47 @@
+/* ================================================================
+   AllToPack — cart_checkout.css
+   Restyle do carrinho e checkout nativos do website_sale
+   (sem alterar estrutura/lógica, só aparência)
+   ================================================================ */
+
+.o_website_sale_checkout .o_total_card {
+    border: 1px solid var(--atp-border);
+    border-radius: var(--atp-radius-lg);
+    box-shadow: var(--atp-shadow);
+}
+
+#cart_total .table td {
+    font-size: .9rem;
+}
+#order_total td {
+    font-size: 1.1rem;
+}
+#order_total strong {
+    color: var(--atp-primary-dark);
+}
+
+/* Botões de navegação (Avançar para checkout / Pagar agora) */
+.o_website_sale_checkout a.btn-primary,
+.o_website_sale_checkout button.btn-primary {
+    background-color: var(--atp-primary);
+    border-color: var(--atp-primary);
+    border-radius: var(--atp-radius-pill);
+    font-weight: 700;
+}
+.o_website_sale_checkout a.btn-primary:hover,
+.o_website_sale_checkout button.btn-primary:hover {
+    background-color: var(--atp-primary-dark);
+    border-color: var(--atp-primary-dark);
+}
+
+/* Linhas de produto no carrinho */
+#cart_products .o_image_64_max {
+    border-radius: var(--atp-radius);
+}
+
+/* Acessórios sugeridos ("Pode também precisar de") */
+#suggested_products h5 {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--atp-text);
+}

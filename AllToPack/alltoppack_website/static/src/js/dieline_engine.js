@@ -18,8 +18,9 @@
     var autoRotate = false, currentView = '3d';
 
     /* ZOOM_MAX é dinâmico: recalculado a cada rebuild a partir do tamanho da
-       caixa (ver buildFromGeometry), para que o zoom-out acompanhe sempre
-       caixas grandes. O default cobre o arranque antes do 1º rebuild. */
+       caixa (ver buildFromGeometry) e é SEMPRE igual ao enquadramento inicial
+       — o utilizador nunca pode fazer zoom-out além do zoom com que a caixa
+       aparece ao abrir. O default cobre o arranque antes do 1º rebuild. */
     var ZOOM_MIN = 50, ZOOM_MAX = 8000, ZOOM_DEFAULT = 900;
 
     /* DOM */
@@ -188,10 +189,10 @@
         flatSize = Math.max(fxMax-fxMin, fyMax-fyMin, 50);
         sceneSize = Math.max(baseL, baseW, maxH, 50);
 
-        /* Alcance de zoom dinâmico: o limite de afastamento acompanha o tamanho
-           da caixa, para que mesmo caixas muito grandes possam ser afastadas.
-           Base no flatSize (enquadramento) com folga generosa. */
-        ZOOM_MAX = Math.max(8000, flatSize * 12);
+        /* ZOOM_MAX = exatamente o enquadramento inicial (ver cálculo de sph.r
+           no boot/reset, mesma fórmula e fator) — o utilizador nunca pode
+           afastar mais do que o zoom com que a caixa aparece ao abrir. */
+        ZOOM_MAX = (flatSize / 2) / Math.tan((45 / 2) * Math.PI / 180) * 1.15;
 
         /* Levantar a caixa: rodar boxGroup -90° em X → base no plano XY, paredes em Z/Y.
            Rx(-90°): local(x,y,z) → world(x+px, z+py, -y+pz) com pos=(px,py,pz).
@@ -1231,7 +1232,7 @@
     wire('ctrl-reset', function () {
         stopAnim(); animT = 0; animDir = 1; updateSlider(0);
         updateFolds(0);        /* planifica as dobras */
-        sph.r = (flatSize / 2) / Math.tan((45 / 2) * Math.PI / 180) * 1.7; updateCam();
+        sph.r = ZOOM_MAX; updateCam();
     });
 
     var slider = document.getElementById('animSlider');
@@ -1366,12 +1367,39 @@
         if (typeof THREE === 'undefined') { console.error('Three.js não carregado'); return; }
         initThree();
 
+        /* Lê o valor de um input number e garante que respeita os seus
+           próprios min/max (o <input type=number> não bloqueia digitação
+           fora do intervalo, só o submit de formulário). Regista em
+           `labelsOver`/`labelsUnder` (se fornecidos) quando houve clamp,
+           para o utilizador ser avisado em vez de ficar sem explicação. */
+        function clampedInputValue(id, label, violations) {
+            var el = document.getElementById(id);
+            if (!el) return 0;
+            var raw = parseFloat(el.value);
+            var v = raw || 0;
+            var min = parseFloat(el.min), max = parseFloat(el.max);
+            if (!isNaN(max) && v > max) { v = max; if (violations) violations.push(label + ' excede o máximo de ' + max + 'mm'); }
+            if (!isNaN(min) && v < min) { v = min; if (violations) violations.push(label + ' é inferior ao mínimo de ' + min + 'mm'); }
+            el.value = v;
+            return v;
+        }
+
         var btnApply = document.getElementById('btnApply');
+        var dimErrorEl = document.getElementById('dimError');
         if (btnApply) {
             btnApply.addEventListener('click', function () {
-                var L = parseFloat(document.getElementById('iL').value) || 0;
-                var W = parseFloat(document.getElementById('iW').value) || 0;
-                var H = parseFloat(document.getElementById('iH').value) || 0;
+                var violations = [];
+                var L = clampedInputValue('iL', 'Length', violations);
+                var W = clampedInputValue('iW', 'Width', violations);
+                var H = clampedInputValue('iH', 'Height', violations);
+                if (violations.length) {
+                    if (dimErrorEl) {
+                        dimErrorEl.textContent = violations.join(' · ') + ' — corrige o valor antes de atualizar.';
+                        dimErrorEl.style.display = '';
+                    }
+                    return; /* não renderiza com valor fora do limite */
+                }
+                if (dimErrorEl) dimErrorEl.style.display = 'none';
                 window.ATP_DIELINE.rebuild(L, W, H);
             });
         }
@@ -1420,7 +1448,7 @@
                     if (iH) iH.value = Math.round(geo.meta.height);
                 }
                 buildFromGeometry(geo);
-                sph.r = (flatSize / 2) / Math.tan((45 / 2) * Math.PI / 180) * 1.7;
+                sph.r = ZOOM_MAX;
                 updateCam();
                 /* Notificar o Logo2D após o geo estar montado */
                 if (window.ATP_LOGO2D && window.ATP_LOGO2D.onGeoReady) {

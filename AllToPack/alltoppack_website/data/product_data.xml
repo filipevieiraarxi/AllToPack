@@ -2,22 +2,45 @@
 <odoo>
     <data noupdate="1">
 
-        <!-- ── CATEGORIAS PÚBLICAS (website_sale eCommerce) ── -->
+        <!-- ── CATEGORIAS PÚBLICAS (website_sale eCommerce) — nomes alinhados com o
+             redesign Figma (tabs da página /shop, ver CLAUDE.md) ── -->
         <record id="public_categ_boxes" model="product.public.category">
-            <field name="name">Caixas</field>
+            <field name="name">Caixas e Embalagens</field>
             <field name="sequence">10</field>
         </record>
         <record id="public_categ_bags" model="product.public.category">
-            <field name="name">Sacos</field>
+            <field name="name">Envelopes e Sacos</field>
             <field name="sequence">20</field>
         </record>
-        <record id="public_categ_labels" model="product.public.category">
-            <field name="name">Etiquetas</field>
+        <record id="public_categ_tapes" model="product.public.category">
+            <field name="name">Fitas</field>
             <field name="sequence">30</field>
         </record>
-        <record id="public_categ_other" model="product.public.category">
-            <field name="name">Outros</field>
+        <record id="public_categ_protection" model="product.public.category">
+            <field name="name">Proteção e Enchimento</field>
             <field name="sequence">40</field>
+        </record>
+        <record id="public_categ_paper" model="product.public.category">
+            <field name="name">Papel e Cartão</field>
+            <field name="sequence">50</field>
+        </record>
+        <record id="public_categ_corners" model="product.public.category">
+            <field name="name">Cantos e Cantoneiras</field>
+            <field name="sequence">60</field>
+        </record>
+        <record id="public_categ_machines" model="product.public.category">
+            <field name="name">Máquinas e Equipamentos</field>
+            <field name="sequence">70</field>
+        </record>
+        <record id="public_categ_consumables" model="product.public.category">
+            <field name="name">Consumíveis</field>
+            <field name="sequence">80</field>
+        </record>
+        <!-- Categoria "Etiquetas" original: sem equivalente direto no Figma,
+             mantida para não perder a referência de produtos já existentes. -->
+        <record id="public_categ_labels" model="product.public.category">
+            <field name="name">Etiquetas</field>
+            <field name="sequence">90</field>
         </record>
 
         <!-- ── PRODUTOS FEFCO — recuperados da BD Alltopack (criados manualmente no backend, não existiam ainda neste ficheiro) ── -->
@@ -195,6 +218,211 @@
 <!--            <field name="categ_id" ref="product.product_category_all"/>-->
             <field name="box_dieline_svg_fname">FEFCO703.svg</field>
             <field name="box_dieline_svg">PD94bWwgdmVyc2lvbj0iMS4wIiBzdGFuZGFsb25lPSJ5ZXMiPz4KPHN2ZyBpZD0iU3ZnR2RpX291dHB1dCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayIgd2lkdGg9IjM4NjUuMTUiIGhlaWdodD0iMTg5Mi42OCI+CjxyZWN0IGlkPSJiYWNrZ3JvdW5kIiBoZWlnaHQ9IjEwMC4wMCUiIHN0eWxlPSJmaWxsOnJnYigyNTUsIDI1NSwgMjU1KTsiIHdpZHRoPSIxMDAuMDAlIiB5PSIwLjAwIiB4PSIwLjAwIiAvPgo8ZyBzdHlsZT0ic2hhcGUtcmVuZGVyaW5nOmNyaXNwRWRnZXM7ICIgaWQ9InJvb3RfZ3JvdXAiPgo8bGluZSBzdHlsZT0ic3Ryb2tlOnJnYigyNTUsMCwwKTtmaWxsOm5vbmU7c3Ryb2tlLWxpbmVjYXA6YnV0dDtzdHJva2UtbWl0ZXJsaW1pdDo5O29wYWNpdHk6MTtzdHJva2Utd2lkdGg6MTtzdHJva2UtbGluZWpvaW46bWl0ZXI7IiB4MT0iMTIyMC44NSIgeTE9IjE4MDYuNjUiIHgyPSIxMTUyLjgxIiB5Mj0iMTgwNi42NSIgLz4KPGxpbmUgc3R5bGU9InN0cm9rZTpyZ2IoMjU1LDAsMCk7ZmlsbDpub25lO3N0cm9rZS1saW5lY2FwOmJ1dHQ7c3Ryb2tlLW1pdGVybGltaXQ6OTtvcGFjaXR5OjE7c3Ryb2tlLXdpZHRoOjE7c3Ryb2tlLWxpbmVqb2luOm1pdGVyOyIgeDE9IjI2OTAuNjAiIHkxPSI4Ni4wNSIgeDI9IjI2MjIuNTciIHkyPSI4Ni4wNSIgLz4KPGxpbmUgc3R5bGU9InN0cm9rZTpyZ2IoMjU1LDAsMCk7ZmlsbDpub25lO3N0cm9rZS1saW5lY2FwOmJ1dHQ7c3Ryb2tlLW1pdGVybGltaXQ6OTtvcGFjaXR5OjE7c3Ryb2tlLXdpZHRoOjE7c3Ryb2tlLWxpbmVqb2luOm1pdGVyOyIgeDE9IjI0MTMuMzMiIHkxPSIxODA2LjY1IiB4Mj0iMjM0NS4zMCIgeTI9IjE4MDYuNjUiIC8+CjxsaW5lIHN0eWxlPSJzdHJva2U6cmdiKDI1NSwwLDApO2ZpbGw6bm9uZTtzdHJva2UtbGluZWNhcDpidXR0O3N0cm9rZS1taXRlcmxpbWl0Ojk7b3BhY2l0eToxO3N0cm9rZS13aWR0aDoxO3N0cm9rZS1saW5lam9pbjptaXRlcjsiIHgxPSIyNDEzLjMzIiB5MT0iODYuMDUiIHgyPSIyMzQ1LjMwIiB5Mj0iODYuMDUiIC8+CjxsaW5lIHN0eWxlPSJzdHJva2U6cmdiKDI1NSwwLDApO2ZpbGw6bm9uZTtzdHJva2UtbGluZWNhcDpidXR0O3N0cm9rZS1taXRlcmxpbWl0Ojk7b3BhY2l0eToxO3N0cm9rZS13aWR0aDoxO3N0cm9rZS1saW5lam9pbjptaXRlcjsiIHgxPSIxNzUuNjkiIHkxPSIxMjM3LjYyIiB4Mj0iMTc1LjY5IiB5Mj0iMTMwNS42NCIgLz4KPGxpbmUgc3R5bGU9InN0cm9rZTpyZ2IoMjU1LDAsMCk7ZmlsbDpub25lO3N0cm9rZS1saW5lY2FwOmJ1dHQ7c3Ryb2tlLW1pdGVybGltaXQ6OTtvcGFjaXR5OjE7c3Ryb2tlLXdpZHRoOjE7c3Ryb2tlLWxpbmVqb2luOm1pdGVyOyIgeDE9IjE3NS42OSIgeTE9IjEwNjEuMjYiIHgyPSIyNjAuNzMiIHkyPSIxMDM4LjQ3IiAvPgo8bGluZSBzdHlsZT0ic3Ryb2tlOnJnYigyNTUsMCwwKTtmaWxsOm5vbmU7c3Ryb2tlLWxpbmVjYXA6YnV0dDtzdHJva2UtbWl0ZXJsaW1pdDo5O29wYWNpdHk6MTtzdHJva2Utd2lkdGg6MTtzdHJva2UtbGluZWpvaW46bWl0ZXI7IiB4MT0iMTc1LjY5IiB5MT0iMTA2MS4yNiIgeDI9IjE3NS42OSIgeTI9IjExODcuMjkiIC8+CjxsaW5lIHN0eWxlPSJzdHJva2U6cmdiKDI1NSwwLDApO2ZpbGw6bm9uZTtzdHJva2UtbGluZWNhcDpidXR0O3N0cm9rZS1taXRlcmxpbWl0Ojk7b3BhY2l0eToxO3N0cm9rZS13aWR0aDoxO3N0cm9rZS1saW5lam9pbjptaXRlcjsiIHgxPSIyNjAuNzMiIHkxPSIxMDM4LjQ3IiB4Mj0iMjY5LjIzIiB5Mj0iMTAzOC40NyIgLz4KPGxpbmUgc3R5bGU9InN0cm9rZTpyZ2IoMjU1LDAsMCk7ZmlsbDpub25lO3N0cm9rZS1saW5lY2FwOmJ1dHQ7c3Ryb2tlLW1pdGVybGltaXQ6OTtvcGFjaXR5OjE7c3Ryb2tlLXdpZHRoOjE7c3Ryb2tlLWxpbmVqb2luOm1pdGVyOyIgeDE9IjE3NS42OSIgeTE9IjEzMTMuMzEiIHgyPSIyNjAuNzMiIHkyPSIxMzM2LjEwIiAvPgo8bGluZSBzdHlsZT0ic3Ryb2tlOnJnYigyNTUsMCwwKTtmaWxsOm5vbmU7c3Ryb2tlLWxpbmVjYXA6YnV0dDtzdHJva2UtbWl0ZXJsaW1pdDo5O29wYWNpdHk6MTtzdHJva2Utd2lkdGg6MTtzdHJva2UtbGluZWpvaW46bWl0ZXI7IiB4MT0iMTc1LjY5IiB5MT0iMTMxMy4zMSIgeDI9IjE3NS42OSIgeTI9IjExODcuMjkiIC8+CjxsaW5lIHN0eWxlPSJzdHJva2U6cmdiKDI1NSwwLDApO2ZpbGw6bm9uZTtzdHJva2UtbGluZWNhcDpidXR0O3N0cm9rZS1taXRlcmxpbWl0Ojk7b3BhY2l0eToxO3N0cm9rZS13aWR0aDoxO3N0cm9rZS1saW5lam9pbjptaXRlcjsiIHgxPSIyNzIuMDciIHkxPSIxMzQ3LjQ0IiB4Mj0iMjYwLjczIiB5Mj0iMTMzNi4xMCIgLz4KPGxpbmUgc3R5bGU9InN0cm9rZTpyZ2IoMjU1LDAsMCk7ZmlsbDpub25lO3N0cm9rZS1saW5lY2FwOmJ1dHQ7c3Ryb2tlLW1pdGVybGltaXQ6OTtvcGFjaXR5OjE7c3Ryb2tlLXdpZHRoOjE7c3Ryb2tlLWxpbmVqb2luOm1pdGVyOyIgeDE9IjI3Mi4wNyIgeTE9IjEzNDcuNDQiIHgyPSIyNzIuMDciIHkyPSIxODA2LjY1IiAvPgo8bGluZSBzdHlsZT0ic3Ryb2tlOnJnYigyNTUsMCwwKTtmaWxsOm5vbmU7c3Ryb2tlLWxpbmVjYXA6YnV0dDtzdHJva2UtbWl0ZXJsaW1pdDo5O29wYWNpdHk6MTtzdHJva2Utd2lkdGg6MTtzdHJva2UtbGluZWpvaW46bWl0ZXI7IiB4MT0iNDU2LjMxIiB5MT0iMTgwNi42NSIgeDI9IjI3Mi4wNyIgeTI9IjE4MDYuNjUiIC8+CjxsaW5lIHN0eWxlPSJzdHJva2U6cmdiKDI1NSwwLDApO2ZpbGw6bm9uZTtzdHJva2UtbGluZWNhcDpidXR0O3N0cm9rZS1taXRlcmxpbWl0Ojk7b3BhY2l0eToxO3N0cm9rZS13aWR0aDoxO3N0cm9rZS1saW5lam9pbjptaXRlcjsiIHgxPSI1MTMuMDAiIHkxPSIxNzQ5Ljk2IiB4Mj0iNTEzLjAwIiB5Mj0iMTY5My4yNiIgLz4KPGxpbmUgc3R5bGU9InN0cm9rZTpyZ2IoMjU1LDAsMCk7ZmlsbDpub25lO3N0cm9rZS1saW5lY2FwOmJ1dHQ7c3Ryb2tlLW1pdGVybGltaXQ6OTtvcGFjaXR5OjE7c3Ryb2tlLXdpZHRoOjE7c3Ryb2tlLWxpbmVqb2luOm1pdGVyOyIgeDE9IjUxMy4wMCIgeTE9IjE2OTMuMjYiIHgyPSIxMDA3LjY1IiB5Mj0iMTY5My4yNiIgLz4KPGxpbmUgc3R5bGU9InN0cm9rZTpyZ2IoMjU1LDAsMCk7ZmlsbDpub25lO3N0cm9rZS1saW5lY2FwOmJ1dHQ7c3Ryb2tlLW1pdGVybGltaXQ6OTtvcGFjaXR5OjE7c3Ryb2tlLXdpZHRoOjE7c3Ryb2tlLWxpbmVqb2luOm1pdGVyOyIgeDE9IjEwMDcuNjUiIHkxPSIxNzQ5Ljk2IiB4Mj0iMTAwNy42NSIgeTI9IjE2OTMuMjYiIC8+CjxsaW5lIHN0eWxlPSJzdHJva2U6cmdiKDI1NSwwLDApO2ZpbGw6bm9uZTtzdHJva2UtbGluZWNhcDpidXR0O3N0cm9rZS1taXRlcmxpbWl0Ojk7b3BhY2l0eToxO3N0cm9rZS13aWR0aDoxO3N0cm9rZS1saW5lam9pbjptaXRlcjsiIHgxPSIxMDY0LjMzIiB5MT0iMTgwNi42NSIgeDI9IjEyNDguNTgiIHkyPSIxODA2LjY1IiAvPgo8bGluZSBzdHlsZT0ic3Ryb2tlOnJnYigyNTUsMCwwKTtmaWxsOm5vbmU7c3Ryb2tlLWxpbmVjYXA6YnV0dDtzdHJva2UtbWl0ZXJsaW1pdDo5O29wYWNpdHk6MTtzdHJva2Utd2lkdGg6MTtzdHJva2UtbGluZWpvaW46bWl0ZXI7IiB4MT0iMTI0OC41OCIgeTE9IjE4MDYuNjUiIHgyPSIxMjQ4LjU4IiB5Mj0iMTM0Ny40NCIgLz4KPGxpbmUgc3R5bGU9InN0cm9rZTpyZ2IoMjU1LDAsMCk7ZmlsbDpub25lO3N0cm9rZS1saW5lY2FwOmJ1dHQ7c3Ryb2tlLW1pdGVybGltaXQ6OTtvcGFjaXR5OjE7c3Ryb2tlLXdpZHRoOjE7c3Ryb2tlLWxpbmVqb2luOm1pdGVyOyIgeDE9IjEyNDguNTgiIHkxPSIxMzQ3LjQ0IiB4Mj0iMTI1OS45MiIgeTI9IjEzMzYuMTAiIC8+CjxsaW5lIHN0eWxlPSJzdHJva2U6cmdiKDI1NSwwLDApO2ZpbGw6bm9uZTtzdHJva2UtbGluZWNhcDpidXR0O3N0cm9rZS1taXRlcmxpbWl0Ojk7b3BhY2l0eToxO3N0cm9rZS13aWR0aDoxO3N0cm9rZS1saW5lam9pbjptaXRlcjsiIHgxPSIxMjU5LjkyIiB5MT0iMTMzNi4xMCIgeDI9IjE2MjMuNDYiIHkyPSIxNTk0LjA1IiAvPgo8bGluZSBzdHlsZT0ic3Ryb2tlOnJnYigyNTUsMCwwKTtmaWxsOm5vbmU7c3Ryb2tlLWxpbmVjYXA6YnV0dDtzdHJva2UtbWl0ZXJsaW1pdDo5O29wYWNpdHk6MTtzdHJva2Utd2lkdGg6MTtzdHJva2UtbGluZWpvaW46bWl0ZXI7IiB4MT0iMTYyMy40NiIgeTE9IjE3NDkuOTYiIHgyPSIxNjIzLjQ2IiB5Mj0iMTU5NC4wNSIgLz4KPGxpbmUgc3R5bGU9InN0cm9rZTpyZ2IoMjU1LDAsMCk7ZmlsbDpub25lO3N0cm9rZS1saW5lY2FwOmJ1dHQ7c3Ryb2tlLW1pdGVybGltaXQ6OTtvcGFjaXR5OjE7c3Ryb2tlLXdpZHRoOjE7c3Ryb2tlLWxpbmVqb2luOm1pdGVyOyIgeDE9IjE2ODAuMTUiIHkxPSIxODA2LjY1IiB4Mj0iMTk2NC4zMiIgeTI9IjE4MDYuNjUiIC8+CjxsaW5lIHN0eWxlPSJzdHJva2U6cmdiKDI1NSwwLDApO2ZpbGw6bm9uZTtzdHJva2UtbGluZWNhcDpidXR0O3N0cm9rZS1taXRlcmxpbWl0Ojk7b3BhY2l0eToxO3N0cm9rZS13aWR0aDoxO3N0cm9rZS1saW5lam9pbjptaXRlcjsiIHgxPSIxOTY0LjMyIiB5MT0iMTgwNi42NSIgeDI9IjE5NjQuMzIiIHkyPSIxMzQ3LjQ0IiAvPgo8bGluZSBzdHlsZT0ic3Ryb2tlOnJnYigyNTUsMCwwKTtmaWxsOm5vbmU7c3Ryb2tlLWxpbmVjYXA6YnV0dDtzdHJva2UtbWl0ZXJsaW1pdDo5O29wYWNpdHk6MTtzdHJva2Utd2lkdGg6MTtzdHJva2UtbGluZWpvaW46bWl0ZXI7IiB4MT0iMTk2NC4zMiIgeTE9IjEzNDcuNDQiIHgyPSIxOTc1LjY2IiB5Mj0iMTMzNi4xMCIgLz4KPGxpbmUgc3R5bGU9InN0cm9rZTpyZ2IoMjU1LDAsMCk7ZmlsbDpub25lO3N0cm9rZS1saW5lY2FwOmJ1dHQ7c3Ryb2tlLW1pdGVybGltaXQ6OTtvcGFjaXR5OjE7c3Ryb2tlLXdpZHRoOjE7c3Ryb2tlLWxpbmVqb2luOm1pdGVyOyIgeDE9IjE5NzUuNjYiIHkxPSIxMzM2LjEwIiB4Mj0iMjIyNS44MiIgeTI9IjE2OTMuMjYiIC8+CjxsaW5lIHN0eWxlPSJzdHJva2U6cmdiKDI1NSwwLDApO2ZpbGw6bm9uZTtzdHJva2UtbGluZWNhcDpidXR0O3N0cm9rZS1taXRlcmxpbWl0Ojk7b3BhY2l0eToxO3N0cm9rZS13aWR0aDoxO3N0cm9rZS1saW5lam9pbjptaXRlcjsiIHgxPSIyMjI1LjgyIiB5MT0iMTc0OS45NiIgeDI9IjIyMjUuODIiIHkyPSIxNjkzLjI2IiAvPgo8bGluZSBzdHlsZT0ic3Ryb2tlOnJnYigyNTUsMCwwKTtmaWxsOm5vbmU7c3Ryb2tlLWxpbmVjYXA6YnV0dDtzdHJva2UtbWl0ZXJsaW1pdDo5O29wYWNpdHk6MTtzdHJva2Utd2lkdGg6MTtzdHJva2UtbGluZWpvaW46bWl0ZXI7IiB4MT0iMjY2OC4wMSIgeTE9IjE4MDYuNjUiIHgyPSIyMjgyLjUwIiB5Mj0iMTgwNi42NSIgLz4KPGxpbmUgc3R5bGU9InN0cm9rZTpyZ2IoMjU1LDAsMCk7ZmlsbDpub25lO3N0cm9rZS1saW5lY2FwOmJ1dHQ7c3Ryb2tlLW1pdGVybGltaXQ6OTtvcGFjaXR5OjE7c3Ryb2tlLXdpZHRoOjE7c3Ryb2tlLWxpbmVqb2luOm1pdGVyOyIgeDE9IjI3MjQuNzIiIHkxPSIxNzQ5Ljk2IiB4Mj0iMjcyNC43MiIgeTI9IjE2OTMuMjYiIC8+CjxsaW5lIHN0eWxlPSJzdHJva2U6cmdiKDI1NSwwLDApO2ZpbGw6bm9uZTtzdHJva2UtbGluZWNhcDpidXR0O3N0cm9rZS1taXRlcmxpbWl0Ojk7b3BhY2l0eToxO3N0cm9rZS13aWR0aDoxO3N0cm9rZS1saW5lam9pbjptaXRlcjsiIHgxPSIyNzI0LjcyIiB5MT0iMTY5My4yNiIgeDI9IjI5NzQuODUiIHkyPSIxMzM2LjEwIiAvPgo8bGluZSBzdHlsZT0ic3Ryb2tlOnJnYigyNTUsMCwwKTtmaWxsOm5vbmU7c3Ryb2tlLWxpbmVjYXA6YnV0dDtzdHJva2UtbWl0ZXJsaW1pdDo5O29wYWNpdHk6MTtzdHJva2Utd2lkdGg6MTtzdHJva2UtbGluZWpvaW46bWl0ZXI7IiB4MT0iMjk3NC44NSIgeTE9IjEzMzYuMTAiIHgyPSIyOTg2LjIxIiB5Mj0iMTM0Ny40NCIgLz4KPGxpbmUgc3R5bGU9InN0cm9rZTpyZ2IoMjU1LDAsMCk7ZmlsbDpub25lO3N0cm9rZS1saW5lY2FwOmJ1dHQ7c3Ryb2tlLW1pdGVybGltaXQ6OTtvcGFjaXR5OjE7c3Ryb2tlLXdpZHRoOjE7c3Ryb2tlLWxpbmVqb2luOm1pdGVyOyIgeDE9IjMzMjcuMDciIHkxPSIxNTk0LjA1IiB4Mj0iMzY4OS40NiIgeTI9IjEzMzYuMTAiIC8+CjxsaW5lIHN0eWxlPSJzdHJva2U6cmdiKDI1NSwwLDApO2ZpbGw6bm9uZTtzdHJva2UtbGluZWNhcDpidXR0O3N0cm9rZS1taXRlcmxpbWl0Ojk7b3BhY2l0eToxO3N0cm9rZS13aWR0aDoxO3N0cm9rZS1saW5lam9pbjptaXRlcjsiIHgxPSIzMzI3LjA3IiB5MT0iMTc0OS45NiIgeDI9IjMzMjcuMDciIHkyPSIxNTk0LjA1IiAvPgo8bGluZSBzdHlsZT0ic3Ryb2tlOnJnYigyNTUsMCwwKTtmaWxsOm5vbmU7c3Ryb2tlLWxpbmVjYXA6YnV0dDtzdHJva2UtbWl0ZXJsaW1pdDo5O29wYWNpdHk6MTtzdHJva2Utd2lkdGg6MTtzdHJva2UtbGluZWpvaW46bWl0ZXI7IiB4MT0iMzI3MC4zOSIgeTE9IjE4MDYuNjUiIHgyPSIyOTg2LjIxIiB5Mj0iMTgwNi42NSIgLz4KPGxpbmUgc3R5bGU9InN0cm9rZTpyZ2IoMjU1LDAsMCk7ZmlsbDpub25lO3N0cm9rZS1saW5lY2FwOmJ1dHQ7c3Ryb2tlLW1pdGVybGltaXQ6OTtvcGFjaXR5OjE7c3Ryb2tlLXdpZHRoOjE7c3Ryb2tlLWxpbmVqb2luOm1pdGVyOyIgeDE9IjI5ODYuMjEiIHkxPSIxODA2LjY1IiB4Mj0iMjk4Ni4yMSIgeTI9IjEzNDcuNDQiIC8+CjxsaW5lIHN0eWxlPSJzdHJva2U6cmdiKDI1NSwwLDApO2ZpbGw6bm9uZTtzdHJva2UtbGluZWNhcDpidXR0O3N0cm9rZS1taXRlcmxpbWl0Ojk7b3BhY2l0eToxO3N0cm9rZS13aWR0aDoxO3N0cm9rZS1saW5lam9pbjptaXRlcjsiIHgxPSIzNjg5LjQ2IiB5MT0iMTMzNi4xMCIgeDI9IjM2ODkuNDYiIHkyPSIxMDM4LjQ3IiAvPgo8bGluZSBzdHlsZT0ic3Ryb2tlOnJnYigyNTUsMCwwKTtmaWxsOm5vbmU7c3Ryb2tlLWxpbmVjYXA6YnV0dDtzdHJva2UtbWl0ZXJsaW1pdDo5O29wYWNpdHk6MTtzdHJva2Utd2lkdGg6MTtzdHJva2UtbGluZWpvaW46bWl0ZXI7IiB4MT0iMTk5MC40OCIgeTE9Ijg2LjAzIiB4Mj0iMjk2MC4wMyIgeTI9Ijg2LjA1IiAvPgo8bGluZSBzdHlsZT0ic3Ryb2tlOnJnYigyNTUsMCwwKTtmaWxsOm5vbmU7c3Ryb2tlLWxpbmVjYXA6YnV0dDtzdHJva2UtbWl0ZXJsaW1pdDo5O29wYWNpdHk6MTtzdHJva2Utd2lkdGg6MTtzdHJva2UtbGluZWpvaW46bWl0ZXI7IiB4MT0iMTk3Ni4zMSIgeTE9IjEwMC4yMSIgeDI9IjE5NzUuNjMiIHkyPSIzMjEuMzEiIC8+CjxsaW5lIHN0eWxlPSJzdHJva2U6cmdiKDI1NSwwLDApO2ZpbGw6bm9uZTtzdHJva2UtbGluZWNhcDpidXR0O3N0cm9rZS1taXRlcmxpbWl0Ojk7b3BhY2l0eToxO3N0cm9rZS13aWR0aDoxO3N0cm9rZS1saW5lam9pbjptaXRlcjsiIHgxPSIyOTc0Ljg1IiB5MT0iMzIxLjMxIiB4Mj0iMjk3NC4xOCIgeTI9IjEwMC4yNCIgLz4KPGxpbmUgc3R5bGU9InN0cm9rZTpyZ2IoMjU1LDAsMCk7ZmlsbDpub25lO3N0cm9rZS1saW5lY2FwOmJ1dHQ7c3Ryb2tlLW1pdGVybGltaXQ6OTtvcGFjaXR5OjE7c3Ryb2tlLXdpZHRoOjE7c3Ryb2tlLWxpbmVqb2luOm1pdGVyOyIgeDE9IjE3NDguODkiIHkxPSI4MTEuNjkiIHgyPSIxNzQ4Ljg5IiB5Mj0iMzM4LjMyIiAvPgo8bGluZSBzdHlsZT0ic3Ryb2tlOnJnYigyNTUsMCwwKTtmaWxsOm5vbmU7c3Ryb2tlLWxpbmVjYXA6YnV0dDtzdHJva2UtbWl0ZXJsaW1pdDo5O29wYWNpdHk6MTtzdHJva2Utd2lkdGg6MTtzdHJva2UtbGluZWpvaW46bWl0ZXI7IiB4MT0iMTc0OC44OSIgeTE9IjMzOC4zMiIgeDI9IjE5NzUuNjYiIHkyPSIzMjEuMzEiIC8+CjxsaW5lIHN0eWxlPSJzdHJva2U6cmdiKDI1NSwwLDApO2ZpbGw6bm9uZTtzdHJva2UtbGluZWNhcDpidXR0O3N0cm9rZS1taXRlcmxpbWl0Ojk7b3BhY2l0eToxO3N0cm9rZS13aWR0aDoxO3N0cm9rZS1saW5lam9pbjptaXRlcjsiIHgxPSIxMjcyLjY4IiB5MT0iODExLjY5IiB4Mj0iMTc0OC44OSIgeTI9IjgxMS42OSIgLz4KPGxpbmUgc3R5bGU9InN0cm9rZTpyZ2IoMjU1LDAsMCk7ZmlsbDpub25lO3N0cm9rZS1saW5lY2FwOmJ1dHQ7c3Ryb2tlLW1pdGVybGltaXQ6OTtvcGFjaXR5OjE7c3Ryb2tlLXdpZHRoOjE7c3Ryb2tlLWxpbmVqb2luOm1pdGVyOyIgeDE9IjEyNTkuOTIiIHkxPSIxMDM4LjQ3IiB4Mj0iMTI3Mi42OCIgeTI9IjEwMjQuMjkiIC8+CjxsaW5lIHN0eWxlPSJzdHJva2U6cmdiKDI1NSwwLDApO2ZpbGw6bm9uZTtzdHJva2UtbGluZWNhcDpidXR0O3N0cm9rZS1taXRlcmxpbWl0Ojk7b3BhY2l0eToxO3N0cm9rZS13aWR0aDoxO3N0cm9rZS1saW5lam9pbjptaXRlcjsiIHgxPSIxMjcyLjY4IiB5MT0iMTAyNC4yOSIgeDI9IjEyNzIuNjgiIHkyPSI4MTEuNjkiIC8+CjxsaW5lIHN0eWxlPSJzdHJva2U6cmdiKDI1NSwwLDApO2ZpbGw6bm9uZTtzdHJva2UtbGluZWNhcDpidXR0O3N0cm9rZS1taXRlcmxpbWl0Ojk7b3BhY2l0eToxO3N0cm9rZS13aWR0aDoxO3N0cm9rZS1saW5lam9pbjptaXRlcjsiIHgxPSIzMjAxLjYyIiB5MT0iODExLjY5IiB4Mj0iMzIwMS42MiIgeTI9IjMzOC4zMiIgLz4KPGxpbmUgc3R5bGU9InN0cm9rZTpyZ2IoMjU1LDAsMCk7ZmlsbDpub25lO3N0cm9rZS1saW5lY2FwOmJ1dHQ7c3Ryb2tlLW1pdGVybGltaXQ6OTtvcGFjaXR5OjE7c3Ryb2tlLXdpZHRoOjE7c3Ryb2tlLWxpbmVqb2luOm1pdGVyOyIgeDE9IjMyMDEuNjIiIHkxPSIzMzguMzIiIHgyPSIyOTc0Ljg1IiB5Mj0iMzIxLjMxIiAvPgo8bGluZSBzdHlsZT0ic3Ryb2tlOnJnYigyNTUsMCwwKTtmaWxsOm5vbmU7c3Ryb2tlLWxpbmVjYXA6YnV0dDtzdHJva2UtbWl0ZXJsaW1pdDo5O29wYWNpdHk6MTtzdHJva2Utd2lkdGg6MTtzdHJva2UtbGluZWpvaW46bWl0ZXI7IiB4MT0iMzY3Ny44NiIgeTE9IjgxMS42OSIgeDI9IjMyMDEuNjIiIHkyPSI4MTEuNjkiIC8+CjxsaW5lIHN0eWxlPSJzdHJva2U6cmdiKDI1NSwwLDApO2ZpbGw6bm9uZTtzdHJva2UtbGluZWNhcDpidXR0O3N0cm9rZS1taXRlcmxpbWl0Ojk7b3BhY2l0eToxO3N0cm9rZS13aWR0aDoxO3N0cm9rZS1saW5lam9pbjptaXRlcjsiIHgxPSIzNjg5LjQ2IiB5MT0iMTAzOC40NyIgeDI9IjM2NzcuODYiIHkyPSIxMDI0LjI5IiAvPgo8bGluZSBzdHlsZT0ic3Ryb2tlOnJnYigyNTUsMCwwKTtmaWxsOm5vbmU7c3Ryb2tlLWxpbmVjYXA6YnV0dDtzdHJva2UtbWl0ZXJsaW1pdDo5O29wYWNpdHk6MTtzdHJva2Utd2lkdGg6MTtzdHJva2UtbGluZWpvaW46bWl0ZXI7IiB4MT0iMzY3Ny44NiIgeTE9IjEwMjQuMjkiIHgyPSIzNjc3Ljg2IiB5Mj0iODExLjY5IiAvPgo8bGluZSBzdHlsZT0ic3Ryb2tlOnJnYigyNTUsMCwwKTtmaWxsOm5vbmU7c3Ryb2tlLWxpbmVjYXA6YnV0dDtzdHJva2UtbWl0ZXJsaW1pdDo5O29wYWNpdHk6MTtzdHJva2Utd2lkdGg6MTtzdHJva2UtbGluZWpvaW46bWl0ZXI7IiB4MT0iMTI1OS45MiIgeTE9IjEwMzguNDciIHgyPSIxMjUxLjQyIiB5Mj0iMTAzOC40NyIgLz4KPGxpbmUgc3R5bGU9InN0cm9rZTpyZ2IoMjU1LDAsMCk7ZmlsbDpub25lO3N0cm9rZS1saW5lY2FwOmJ1dHQ7c3Ryb2tlLW1pdGVybGltaXQ6OTtvcGFjaXR5OjE7c3Ryb2tlLXdpZHRoOjE7c3Ryb2tlLWxpbmVqb2luOm1pdGVyOyIgeDE9IjEyNTEuNDIiIHkxPSIxMDM4LjQ3IiB4Mj0iMTI1MS40MiIgeTI9IjgxMS42OSIgLz4KPGxpbmUgc3R5bGU9InN0cm9rZTpyZ2IoMjU1LDAsMCk7ZmlsbDpub25lO3N0cm9rZS1saW5lY2FwOmJ1dHQ7c3Ryb2tlLW1pdGVybGltaXQ6OTtvcGFjaXR5OjE7c3Ryb2tlLXdpZHRoOjE7c3Ryb2tlLWxpbmVqb2luOm1pdGVyOyIgeDE9IjEyNTEuNDIiIHkxPSI4MTEuNjkiIHgyPSIyNjkuMjMiIHkyPSI4MTEuNjkiIC8+CjxsaW5lIHN0eWxlPSJzdHJva2U6cmdiKDI1NSwwLDApO2ZpbGw6bm9uZTtzdHJva2UtbGluZWNhcDpidXR0O3N0cm9rZS1taXRlcmxpbWl0Ojk7b3BhY2l0eToxO3N0cm9rZS13aWR0aDoxO3N0cm9rZS1saW5lam9pbjptaXRlcjsiIHgxPSIyNjkuMjMiIHkxPSI4MTEuNjkiIHgyPSIyNjkuMjMiIHkyPSIxMDM4LjQ3IiAvPgo8bGluZSBzdHlsZT0ic3Ryb2tlOnJnYigwLDAsMjU1KTtmaWxsOm5vbmU7c3Ryb2tlLWxpbmVjYXA6YnV0dDtzdHJva2UtbWl0ZXJsaW1pdDo5O29wYWNpdHk6MTtzdHJva2Utd2lkdGg6MTtzdHJva2UtbGluZWpvaW46bWl0ZXI7IiB4MT0iMjYwLjczIiB5MT0iMTE4Ny4yOSIgeDI9IjI2MC43MyIgeTI9IjEwMzguNDciIC8+CjxsaW5lIHN0eWxlPSJzdHJva2U6cmdiKDAsMCwyNTUpO2ZpbGw6bm9uZTtzdHJva2UtbGluZWNhcDpidXR0O3N0cm9rZS1taXRlcmxpbWl0Ojk7b3BhY2l0eToxO3N0cm9rZS13aWR0aDoxO3N0cm9rZS1saW5lam9pbjptaXRlcjsiIHgxPSIxMjU5LjkyIiB5MT0iMTE4Ny4yOSIgeDI9IjEyNTkuOTIiIHkyPSIxMDM4LjQ3IiAvPgo8bGluZSBzdHlsZT0ic3Ryb2tlOnJnYigwLDAsMjU1KTtmaWxsOm5vbmU7c3Ryb2tlLWxpbmVjYXA6YnV0dDtzdHJva2UtbWl0ZXJsaW1pdDo5O29wYWNpdHk6MTtzdHJva2Utd2lkdGg6MTtzdHJva2UtbGluZWpvaW46bWl0ZXI7IiB4MT0iMTk3NS42NiIgeTE9IjExODcuMjkiIHgyPSIxOTc1LjY2IiB5Mj0iMTAzOC40NyIgLz4KPGxpbmUgc3R5bGU9InN0cm9rZTpyZ2IoMCwwLDI1NSk7ZmlsbDpub25lO3N0cm9rZS1saW5lY2FwOmJ1dHQ7c3Ryb2tlLW1pdGVybGltaXQ6OTtvcGFjaXR5OjE7c3Ryb2tlLXdpZHRoOjE7c3Ryb2tlLWxpbmVqb2luOm1pdGVyOyIgeDE9IjI5NzQuODUiIHkxPSIxMTg3LjI5IiB4Mj0iMjk3NC44NSIgeTI9IjEwMzguNDciIC8+CjxsaW5lIHN0eWxlPSJzdHJva2U6cmdiKDAsMCwyNTUpO2ZpbGw6bm9uZTtzdHJva2UtbGluZWNhcDpidXR0O3N0cm9rZS1taXRlcmxpbWl0Ojk7b3BhY2l0eToxO3N0cm9rZS13aWR0aDoxO3N0cm9rZS1saW5lam9pbjptaXRlcjsiIHgxPSIyOTc0Ljg1IiB5MT0iMTAzOC40NyIgeDI9IjM2ODkuNDYiIHkyPSIxMDM4LjQ3IiAvPgo8bGluZSBzdHlsZT0ic3Ryb2tlOnJnYigwLDAsMjU1KTtmaWxsOm5vbmU7c3Ryb2tlLWxpbmVjYXA6YnV0dDtzdHJva2UtbWl0ZXJsaW1pdDo5O29wYWNpdHk6MTtzdHJva2Utd2lkdGg6MTtzdHJva2UtbGluZWpvaW46bWl0ZXI7IiB4MT0iMjk3NC44NSIgeTE9IjEwMzguNDciIHgyPSIxOTc1LjY2IiB5Mj0iMTAzOC40NyIgLz4KPGxpbmUgc3R5bGU9InN0cm9rZTpyZ2IoMCwwLDI1NSk7ZmlsbDpub25lO3N0cm9rZS1saW5lY2FwOmJ1dHQ7c3Ryb2tlLW1pdGVybGltaXQ6OTtvcGFjaXR5OjE7c3Ryb2tlLXdpZHRoOjE7c3Ryb2tlLWxpbmVqb2luOm1pdGVyOyIgeDE9IjE5NzUuNjYiIHkxPSIxMDM4LjQ3IiB4Mj0iMTI1OS45MiIgeTI9IjEwMzguNDciIC8+CjxsaW5lIHN0eWxlPSJzdHJva2U6cmdiKDAsMCwyNTUpO2ZpbGw6bm9uZTtzdHJva2UtbGluZWNhcDpidXR0O3N0cm9rZS1taXRlcmxpbWl0Ojk7b3BhY2l0eToxO3N0cm9rZS13aWR0aDoxO3N0cm9rZS1saW5lam9pbjptaXRlcjsiIHgxPSIyNjkuMjMiIHkxPSIxMDM4LjQ3IiB4Mj0iMTI1MS40MiIgeTI9IjEwMzguNDciIC8+CjxsaW5lIHN0eWxlPSJzdHJva2U6cmdiKDAsMCwyNTUpO2ZpbGw6bm9uZTtzdHJva2UtbGluZWNhcDpidXR0O3N0cm9rZS1taXRlcmxpbWl0Ojk7b3BhY2l0eToxO3N0cm9rZS13aWR0aDoxO3N0cm9rZS1saW5lam9pbjptaXRlcjsiIHgxPSIyNjAuNzMiIHkxPSIxMTg3LjI5IiB4Mj0iMjYwLjczIiB5Mj0iMTMzNi4xMCIgLz4KPGxpbmUgc3R5bGU9InN0cm9rZTpyZ2IoMCwwLDI1NSk7ZmlsbDpub25lO3N0cm9rZS1saW5lY2FwOmJ1dHQ7c3Ryb2tlLW1pdGVybGltaXQ6OTtvcGFjaXR5OjE7c3Ryb2tlLXdpZHRoOjE7c3Ryb2tlLWxpbmVqb2luOm1pdGVyOyIgeDE9IjI2MC43MyIgeTE9IjEzMzYuMTAiIHgyPSIxMjU5LjkyIiB5Mj0iMTMzNi4xMCIgLz4KPGxpbmUgc3R5bGU9InN0cm9rZTpyZ2IoMCwwLDI1NSk7ZmlsbDpub25lO3N0cm9rZS1saW5lY2FwOmJ1dHQ7c3Ryb2tlLW1pdGVybGltaXQ6OTtvcGFjaXR5OjE7c3Ryb2tlLXdpZHRoOjE7c3Ryb2tlLWxpbmVqb2luOm1pdGVyOyIgeDE9IjE5NzUuNjYiIHkxPSIxMzM2LjEwIiB4Mj0iMjk3NC44NSIgeTI9IjEzMzYuMTAiIC8+CjxsaW5lIHN0eWxlPSJzdHJva2U6cmdiKDAsMCwyNTUpO2ZpbGw6bm9uZTtzdHJva2UtbGluZWNhcDpidXR0O3N0cm9rZS1taXRlcmxpbWl0Ojk7b3BhY2l0eToxO3N0cm9rZS13aWR0aDoxO3N0cm9rZS1saW5lam9pbjptaXRlcjsiIHgxPSIxMjU5LjkyIiB5MT0iMTMzNi4xMCIgeDI9IjE5NzUuNjYiIHkyPSIxMzM2LjEwIiAvPgo8bGluZSBzdHlsZT0ic3Ryb2tlOnJnYigwLDAsMjU1KTtmaWxsOm5vbmU7c3Ryb2tlLWxpbmVjYXA6YnV0dDtzdHJva2UtbWl0ZXJsaW1pdDo5O29wYWNpdHk6MTtzdHJva2Utd2lkdGg6MTtzdHJva2UtbGluZWpvaW46bWl0ZXI7IiB4MT0iMjk3NC44NSIgeTE9IjEzMzYuMTAiIHgyPSIzNjg5LjQ2IiB5Mj0iMTMzNi4xMCIgLz4KPGxpbmUgc3R5bGU9InN0cm9rZTpyZ2IoMCwwLDI1NSk7ZmlsbDpub25lO3N0cm9rZS1saW5lY2FwOmJ1dHQ7c3Ryb2tlLW1pdGVybGltaXQ6OTtvcGFjaXR5OjE7c3Ryb2tlLXdpZHRoOjE7c3Ryb2tlLWxpbmVqb2luOm1pdGVyOyIgeDE9IjEyNTkuOTIiIHkxPSIxMzM2LjEwIiB4Mj0iMTI1OS45MiIgeTI9IjExODcuMjkiIC8+CjxsaW5lIHN0eWxlPSJzdHJva2U6cmdiKDAsMCwyNTUpO2ZpbGw6bm9uZTtzdHJva2UtbGluZWNhcDpidXR0O3N0cm9rZS1taXRlcmxpbWl0Ojk7b3BhY2l0eToxO3N0cm9rZS13aWR0aDoxO3N0cm9rZS1saW5lam9pbjptaXRlcjsiIHgxPSIxOTc1LjY2IiB5MT0iMTMzNi4xMCIgeDI9IjE5NzUuNjYiIHkyPSIxMTg3LjI5IiAvPgo8bGluZSBzdHlsZT0ic3Ryb2tlOnJnYigwLDAsMjU1KTtmaWxsOm5vbmU7c3Ryb2tlLWxpbmVjYXA6YnV0dDtzdHJva2UtbWl0ZXJsaW1pdDo5O29wYWNpdHk6MTtzdHJva2Utd2lkdGg6MTtzdHJva2UtbGluZWpvaW46bWl0ZXI7IiB4MT0iMjk3NC44NSIgeTE9IjEzMzYuMTAiIHgyPSIyOTc0Ljg1IiB5Mj0iMTE4Ny4yOSIgLz4KPGxpbmUgc3R5bGU9InN0cm9rZTpyZ2IoMCwwLDI1NSk7ZmlsbDpub25lO3N0cm9rZS1saW5lY2FwOmJ1dHQ7c3Ryb2tlLW1pdGVybGltaXQ6OTtvcGFjaXR5OjE7c3Ryb2tlLXdpZHRoOjE7c3Ryb2tlLWxpbmVqb2luOm1pdGVyOyIgeDE9IjE5NzUuNjYiIHkxPSIzMTIuNzkiIHgyPSIyOTc0LjgyIiB5Mj0iMzEyLjgyIiAvPgo8bGluZSBzdHlsZT0ic3Ryb2tlOnJnYigwLDAsMjU1KTtmaWxsOm5vbmU7c3Ryb2tlLWxpbmVjYXA6YnV0dDtzdHJva2UtbWl0ZXJsaW1pdDo5O29wYWNpdHk6MTtzdHJva2Utd2lkdGg6MTtzdHJva2UtbGluZWpvaW46bWl0ZXI7IiB4MT0iMTk3NS42NiIgeTE9IjMyMS4zMSIgeDI9IjE5NzUuNjYiIHkyPSIxMDM4LjQ3IiAvPgo8bGluZSBzdHlsZT0ic3Ryb2tlOnJnYigwLDAsMjU1KTtmaWxsOm5vbmU7c3Ryb2tlLWxpbmVjYXA6YnV0dDtzdHJva2UtbWl0ZXJsaW1pdDo5O29wYWNpdHk6MTtzdHJva2Utd2lkdGg6MTtzdHJva2UtbGluZWpvaW46bWl0ZXI7IiB4MT0iMjk3NC44NSIgeTE9IjMyMS4zMSIgeDI9IjI5NzQuODUiIHkyPSIxMDM4LjQ3IiAvPgo8L2c+Cjwvc3ZnPgo=</field>
+        </record>
+
+        <!-- ── ATRIBUTOS DE FILTRO (Figma: sidebar "Filtrar") ──
+             no_variant: usados para filtrar/informar, nunca geram variantes. -->
+        <record id="product_attribute_box_kind" model="product.attribute">
+            <field name="name">Tipo de produto</field>
+            <field name="create_variant">no_variant</field>
+            <field name="sequence">10</field>
+        </record>
+        <record id="product_attribute_value_box_american" model="product.attribute.value">
+            <field name="name">Caixas Americanas</field>
+            <field name="attribute_id" ref="product_attribute_box_kind"/>
+            <field name="sequence">1</field>
+        </record>
+        <record id="product_attribute_value_box_postal" model="product.attribute.value">
+            <field name="name">Caixas Postais</field>
+            <field name="attribute_id" ref="product_attribute_box_kind"/>
+            <field name="sequence">2</field>
+        </record>
+        <record id="product_attribute_value_box_bottle" model="product.attribute.value">
+            <field name="name">Caixas para Garrafas</field>
+            <field name="attribute_id" ref="product_attribute_box_kind"/>
+            <field name="sequence">3</field>
+        </record>
+
+        <record id="product_attribute_material" model="product.attribute">
+            <field name="name">Material</field>
+            <field name="create_variant">no_variant</field>
+            <field name="sequence">20</field>
+        </record>
+        <record id="product_attribute_value_material_cartao" model="product.attribute.value">
+            <field name="name">Cartão</field>
+            <field name="attribute_id" ref="product_attribute_material"/>
+            <field name="sequence">1</field>
+        </record>
+        <record id="product_attribute_value_material_papel" model="product.attribute.value">
+            <field name="name">Papel</field>
+            <field name="attribute_id" ref="product_attribute_material"/>
+            <field name="sequence">2</field>
+        </record>
+        <record id="product_attribute_value_material_plastico" model="product.attribute.value">
+            <field name="name">Plástico</field>
+            <field name="attribute_id" ref="product_attribute_material"/>
+            <field name="sequence">3</field>
+        </record>
+        <record id="product_attribute_value_material_metal" model="product.attribute.value">
+            <field name="name">Metal</field>
+            <field name="attribute_id" ref="product_attribute_material"/>
+            <field name="sequence">4</field>
+        </record>
+
+        <record id="product_attribute_features" model="product.attribute">
+            <field name="name">Características</field>
+            <field name="create_variant">no_variant</field>
+            <field name="display_type">multi</field>
+            <field name="sequence">30</field>
+        </record>
+        <record id="product_attribute_value_feature_customizable" model="product.attribute.value">
+            <field name="name">Personalizável</field>
+            <field name="attribute_id" ref="product_attribute_features"/>
+            <field name="sequence">1</field>
+        </record>
+        <record id="product_attribute_value_feature_recyclable" model="product.attribute.value">
+            <field name="name">Reciclável</field>
+            <field name="attribute_id" ref="product_attribute_features"/>
+            <field name="sequence">2</field>
+        </record>
+
+        <!-- Os 9 produtos FEFCO existentes são todos caixas de cartão,
+             personalizáveis e recicláveis: aplica-se o mesmo conjunto de
+             valores a todos (tipo "Caixas Americanas" por serem RSC/genéricas). -->
+        <record id="product_template_fefco_0201_attr_line_kind" model="product.template.attribute.line">
+            <field name="product_tmpl_id" ref="product_template_fefco_0201"/>
+            <field name="attribute_id" ref="product_attribute_box_kind"/>
+            <field name="value_ids" eval="[(6, 0, [ref('product_attribute_value_box_american')])]"/>
+        </record>
+        <record id="product_template_fefco_0201_attr_line_material" model="product.template.attribute.line">
+            <field name="product_tmpl_id" ref="product_template_fefco_0201"/>
+            <field name="attribute_id" ref="product_attribute_material"/>
+            <field name="value_ids" eval="[(6, 0, [ref('product_attribute_value_material_cartao')])]"/>
+        </record>
+        <record id="product_template_fefco_0201_attr_line_features" model="product.template.attribute.line">
+            <field name="product_tmpl_id" ref="product_template_fefco_0201"/>
+            <field name="attribute_id" ref="product_attribute_features"/>
+            <field name="value_ids" eval="[(6, 0, [ref('product_attribute_value_feature_customizable'), ref('product_attribute_value_feature_recyclable')])]"/>
+        </record>
+        <record id="product_template_fefco_0215_attr_line_kind" model="product.template.attribute.line">
+            <field name="product_tmpl_id" ref="product_template_fefco_0215"/>
+            <field name="attribute_id" ref="product_attribute_box_kind"/>
+            <field name="value_ids" eval="[(6, 0, [ref('product_attribute_value_box_american')])]"/>
+        </record>
+        <record id="product_template_fefco_0215_attr_line_material" model="product.template.attribute.line">
+            <field name="product_tmpl_id" ref="product_template_fefco_0215"/>
+            <field name="attribute_id" ref="product_attribute_material"/>
+            <field name="value_ids" eval="[(6, 0, [ref('product_attribute_value_material_cartao')])]"/>
+        </record>
+        <record id="product_template_fefco_0215_attr_line_features" model="product.template.attribute.line">
+            <field name="product_tmpl_id" ref="product_template_fefco_0215"/>
+            <field name="attribute_id" ref="product_attribute_features"/>
+            <field name="value_ids" eval="[(6, 0, [ref('product_attribute_value_feature_customizable'), ref('product_attribute_value_feature_recyclable')])]"/>
+        </record>
+        <record id="product_template_fefco_0216_attr_line_kind" model="product.template.attribute.line">
+            <field name="product_tmpl_id" ref="product_template_fefco_0216"/>
+            <field name="attribute_id" ref="product_attribute_box_kind"/>
+            <field name="value_ids" eval="[(6, 0, [ref('product_attribute_value_box_american')])]"/>
+        </record>
+        <record id="product_template_fefco_0216_attr_line_material" model="product.template.attribute.line">
+            <field name="product_tmpl_id" ref="product_template_fefco_0216"/>
+            <field name="attribute_id" ref="product_attribute_material"/>
+            <field name="value_ids" eval="[(6, 0, [ref('product_attribute_value_material_cartao')])]"/>
+        </record>
+        <record id="product_template_fefco_0216_attr_line_features" model="product.template.attribute.line">
+            <field name="product_tmpl_id" ref="product_template_fefco_0216"/>
+            <field name="attribute_id" ref="product_attribute_features"/>
+            <field name="value_ids" eval="[(6, 0, [ref('product_attribute_value_feature_customizable'), ref('product_attribute_value_feature_recyclable')])]"/>
+        </record>
+        <record id="product_template_fefco_0422_attr_line_kind" model="product.template.attribute.line">
+            <field name="product_tmpl_id" ref="product_template_fefco_0422"/>
+            <field name="attribute_id" ref="product_attribute_box_kind"/>
+            <field name="value_ids" eval="[(6, 0, [ref('product_attribute_value_box_american')])]"/>
+        </record>
+        <record id="product_template_fefco_0422_attr_line_material" model="product.template.attribute.line">
+            <field name="product_tmpl_id" ref="product_template_fefco_0422"/>
+            <field name="attribute_id" ref="product_attribute_material"/>
+            <field name="value_ids" eval="[(6, 0, [ref('product_attribute_value_material_cartao')])]"/>
+        </record>
+        <record id="product_template_fefco_0422_attr_line_features" model="product.template.attribute.line">
+            <field name="product_tmpl_id" ref="product_template_fefco_0422"/>
+            <field name="attribute_id" ref="product_attribute_features"/>
+            <field name="value_ids" eval="[(6, 0, [ref('product_attribute_value_feature_customizable'), ref('product_attribute_value_feature_recyclable')])]"/>
+        </record>
+        <record id="product_template_fefco_0425_attr_line_kind" model="product.template.attribute.line">
+            <field name="product_tmpl_id" ref="product_template_fefco_0425"/>
+            <field name="attribute_id" ref="product_attribute_box_kind"/>
+            <field name="value_ids" eval="[(6, 0, [ref('product_attribute_value_box_american')])]"/>
+        </record>
+        <record id="product_template_fefco_0425_attr_line_material" model="product.template.attribute.line">
+            <field name="product_tmpl_id" ref="product_template_fefco_0425"/>
+            <field name="attribute_id" ref="product_attribute_material"/>
+            <field name="value_ids" eval="[(6, 0, [ref('product_attribute_value_material_cartao')])]"/>
+        </record>
+        <record id="product_template_fefco_0425_attr_line_features" model="product.template.attribute.line">
+            <field name="product_tmpl_id" ref="product_template_fefco_0425"/>
+            <field name="attribute_id" ref="product_attribute_features"/>
+            <field name="value_ids" eval="[(6, 0, [ref('product_attribute_value_feature_customizable'), ref('product_attribute_value_feature_recyclable')])]"/>
+        </record>
+        <record id="product_template_fefco_0330_attr_line_kind" model="product.template.attribute.line">
+            <field name="product_tmpl_id" ref="product_template_fefco_0330"/>
+            <field name="attribute_id" ref="product_attribute_box_kind"/>
+            <field name="value_ids" eval="[(6, 0, [ref('product_attribute_value_box_american')])]"/>
+        </record>
+        <record id="product_template_fefco_0330_attr_line_material" model="product.template.attribute.line">
+            <field name="product_tmpl_id" ref="product_template_fefco_0330"/>
+            <field name="attribute_id" ref="product_attribute_material"/>
+            <field name="value_ids" eval="[(6, 0, [ref('product_attribute_value_material_cartao')])]"/>
+        </record>
+        <record id="product_template_fefco_0330_attr_line_features" model="product.template.attribute.line">
+            <field name="product_tmpl_id" ref="product_template_fefco_0330"/>
+            <field name="attribute_id" ref="product_attribute_features"/>
+            <field name="value_ids" eval="[(6, 0, [ref('product_attribute_value_feature_customizable'), ref('product_attribute_value_feature_recyclable')])]"/>
+        </record>
+        <record id="product_template_fefco_0426_attr_line_kind" model="product.template.attribute.line">
+            <field name="product_tmpl_id" ref="product_template_fefco_0426"/>
+            <field name="attribute_id" ref="product_attribute_box_kind"/>
+            <field name="value_ids" eval="[(6, 0, [ref('product_attribute_value_box_american')])]"/>
+        </record>
+        <record id="product_template_fefco_0426_attr_line_material" model="product.template.attribute.line">
+            <field name="product_tmpl_id" ref="product_template_fefco_0426"/>
+            <field name="attribute_id" ref="product_attribute_material"/>
+            <field name="value_ids" eval="[(6, 0, [ref('product_attribute_value_material_cartao')])]"/>
+        </record>
+        <record id="product_template_fefco_0426_attr_line_features" model="product.template.attribute.line">
+            <field name="product_tmpl_id" ref="product_template_fefco_0426"/>
+            <field name="attribute_id" ref="product_attribute_features"/>
+            <field name="value_ids" eval="[(6, 0, [ref('product_attribute_value_feature_customizable'), ref('product_attribute_value_feature_recyclable')])]"/>
+        </record>
+        <record id="product_template_fefco_0473_attr_line_kind" model="product.template.attribute.line">
+            <field name="product_tmpl_id" ref="product_template_fefco_0473"/>
+            <field name="attribute_id" ref="product_attribute_box_kind"/>
+            <field name="value_ids" eval="[(6, 0, [ref('product_attribute_value_box_american')])]"/>
+        </record>
+        <record id="product_template_fefco_0473_attr_line_material" model="product.template.attribute.line">
+            <field name="product_tmpl_id" ref="product_template_fefco_0473"/>
+            <field name="attribute_id" ref="product_attribute_material"/>
+            <field name="value_ids" eval="[(6, 0, [ref('product_attribute_value_material_cartao')])]"/>
+        </record>
+        <record id="product_template_fefco_0473_attr_line_features" model="product.template.attribute.line">
+            <field name="product_tmpl_id" ref="product_template_fefco_0473"/>
+            <field name="attribute_id" ref="product_attribute_features"/>
+            <field name="value_ids" eval="[(6, 0, [ref('product_attribute_value_feature_customizable'), ref('product_attribute_value_feature_recyclable')])]"/>
+        </record>
+        <record id="product_template_fefco_0703_attr_line_kind" model="product.template.attribute.line">
+            <field name="product_tmpl_id" ref="product_template_fefco_0703"/>
+            <field name="attribute_id" ref="product_attribute_box_kind"/>
+            <field name="value_ids" eval="[(6, 0, [ref('product_attribute_value_box_american')])]"/>
+        </record>
+        <record id="product_template_fefco_0703_attr_line_material" model="product.template.attribute.line">
+            <field name="product_tmpl_id" ref="product_template_fefco_0703"/>
+            <field name="attribute_id" ref="product_attribute_material"/>
+            <field name="value_ids" eval="[(6, 0, [ref('product_attribute_value_material_cartao')])]"/>
+        </record>
+        <record id="product_template_fefco_0703_attr_line_features" model="product.template.attribute.line">
+            <field name="product_tmpl_id" ref="product_template_fefco_0703"/>
+            <field name="attribute_id" ref="product_attribute_features"/>
+            <field name="value_ids" eval="[(6, 0, [ref('product_attribute_value_feature_customizable'), ref('product_attribute_value_feature_recyclable')])]"/>
         </record>
 
     </data>

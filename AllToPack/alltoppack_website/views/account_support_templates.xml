@@ -1,0 +1,460 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ============================================================
+         /apoio — Contactos e apoio ao cliente
+         ============================================================ -->
+    <template id="support_page" name="AllToPack — Apoio">
+        <t t-call="website.layout">
+            <div id="wrap" class="atp-support-page">
+                <section class="atp-pkg-hero">
+                    <div class="container text-center">
+                        <h1 class="atp-pkg-hero__title">A embalagem certa começa numa conversa.</h1>
+                        <p class="atp-pkg-hero__subtitle">
+                            Conte-nos o que precisa. Nós ajudamos a encontrar a solução.
+                        </p>
+                    </div>
+                </section>
+                <section class="atp-form-section py-5">
+                    <div class="container" style="max-width: 560px;">
+                        <div t-if="sent" class="alert alert-success">
+                            A sua mensagem foi enviada. Entraremos em contacto brevemente.
+                        </div>
+                        <div t-if="error" class="alert alert-danger" t-esc="error"/>
+                        <form t-if="not sent" method="post" action="/apoio" class="atp-form">
+                            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                            <div class="mb-3">
+                                <label class="atp-form__label">Nome</label>
+                                <input type="text" name="name" class="form-control atp-form__input" required="required"/>
+                            </div>
+                            <div class="mb-3">
+                                <label class="atp-form__label">Email</label>
+                                <input type="email" name="email" class="form-control atp-form__input"
+                                       placeholder="nome@empresa.pt" required="required"/>
+                            </div>
+                            <div class="mb-3">
+                                <label class="atp-form__label">Mensagem</label>
+                                <textarea name="message" rows="5" class="form-control atp-form__input" required="required"/>
+                            </div>
+                            <button type="submit" class="btn atp-btn-primary w-100">Enviar mensagem</button>
+                        </form>
+                        <div class="atp-faq-link text-center mt-4">
+                            <a href="/faq">Ver perguntas frequentes</a>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </t>
+    </template>
+
+    <!-- ============================================================
+         /grandes-contas
+         ============================================================ -->
+    <template id="big_accounts_page" name="AllToPack — Grandes Contas">
+        <t t-call="website.layout">
+            <div id="wrap" class="atp-support-page">
+                <section class="atp-pkg-hero">
+                    <div class="container text-center">
+                        <h1 class="atp-pkg-hero__title">Grandes quantidades, condições à medida.</h1>
+                        <p class="atp-pkg-hero__subtitle">
+                            Fale com a nossa equipa comercial sobre a sua próxima encomenda.
+                        </p>
+                    </div>
+                </section>
+                <section class="atp-form-section py-5">
+                    <div class="container" style="max-width: 560px;">
+                        <div t-if="sent" class="alert alert-success">
+                            Pedido recebido. A nossa equipa comercial entrará em contacto brevemente.
+                        </div>
+                        <div t-if="error" class="alert alert-danger" t-esc="error"/>
+                        <form t-if="not sent" method="post" action="/grandes-contas" class="atp-form">
+                            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                            <div class="mb-3">
+                                <label class="atp-form__label">Nome</label>
+                                <input type="text" name="name" class="form-control atp-form__input" required="required"/>
+                            </div>
+                            <div class="mb-3">
+                                <label class="atp-form__label">Empresa</label>
+                                <input type="text" name="company" class="form-control atp-form__input"/>
+                            </div>
+                            <div class="mb-3">
+                                <label class="atp-form__label">Email</label>
+                                <input type="email" name="email" class="form-control atp-form__input"
+                                       placeholder="nome@empresa.pt" required="required"/>
+                            </div>
+                            <div class="mb-3">
+                                <label class="atp-form__label">Telefone</label>
+                                <input type="tel" name="phone" class="form-control atp-form__input"/>
+                            </div>
+                            <div class="mb-3">
+                                <label class="atp-form__label">O que precisa?</label>
+                                <textarea name="message" rows="5" class="form-control atp-form__input" required="required"/>
+                            </div>
+                            <button type="submit" class="btn atp-btn-primary w-100">Enviar pedido</button>
+                        </form>
+                    </div>
+                </section>
+            </div>
+        </t>
+    </template>
+
+    <!-- ============================================================
+         /seguir-encomenda
+         ============================================================ -->
+    <template id="track_order_page" name="AllToPack — Seguir Encomenda">
+        <t t-call="website.layout">
+            <div id="wrap" class="atp-support-page">
+                <section class="atp-pkg-hero">
+                    <div class="container text-center">
+                        <h1 class="atp-pkg-hero__title">Mais simples, em cada encomenda.</h1>
+                        <p class="atp-pkg-hero__subtitle">
+                            Tenha os seus dados à mão e acompanhe as suas compras.
+                        </p>
+                    </div>
+                </section>
+                <section class="atp-form-section py-5">
+                    <div class="container" style="max-width: 480px;">
+                        <div t-if="error" class="alert alert-danger" t-esc="error"/>
+                        <form method="post" action="/seguir-encomenda" class="atp-form mb-4">
+                            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                            <div class="mb-3">
+                                <label class="atp-form__label">Nº de encomenda</label>
+                                <input type="text" name="order_ref" class="form-control atp-form__input"
+                                       t-att-value="order_ref" placeholder="S00123" required="required"/>
+                            </div>
+                            <div class="mb-3">
+                                <label class="atp-form__label">Email</label>
+                                <input type="email" name="email" class="form-control atp-form__input"
+                                       t-att-value="order_email" placeholder="nome@empresa.pt" required="required"/>
+                            </div>
+                            <button type="submit" class="btn atp-btn-primary w-100">Seguir encomenda</button>
+                        </form>
+
+                        <div t-if="order" class="atp-order-result">
+                            <h4><t t-esc="order.name"/></h4>
+                            <p class="atp-order-result__status">
+                                Estado: <strong t-field="order.state"/>
+                            </p>
+                            <p t-if="order.amount_total">
+                                Total: <span t-field="order.amount_total"
+                                             t-options="{'widget': 'monetary', 'display_currency': order.currency_id}"/>
+                            </p>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </t>
+    </template>
+
+    <!-- ============================================================
+         /faq
+         ============================================================ -->
+    <template id="faq_page" name="AllToPack — FAQ">
+        <t t-call="website.layout">
+            <div id="wrap" class="atp-support-page">
+                <section class="atp-pkg-hero">
+                    <div class="container text-center">
+                        <h1 class="atp-pkg-hero__title">Perguntas frequentes</h1>
+                    </div>
+                </section>
+                <section class="atp-faq-section py-5">
+                    <div class="container" style="max-width: 720px;">
+                        <div class="accordion" id="atpFaqAccordion">
+                            <t t-foreach="[
+                                ('Como funciona a personalização?', 'Escolha o formato, as medidas e adicione o seu logótipo ou imagem. O nosso configurador mostra uma pré-visualização 3D em tempo real.'),
+                                ('As medidas indicadas são interiores?', 'Sim. As medidas indicadas são interiores — deixe uma margem para proteger o produto.'),
+                                ('Qual o valor mínimo para portes grátis?', 'Portes grátis em encomendas a partir de 200 € (Portugal continental, valor sem IVA).'),
+                                ('Qual o prazo de entrega?', 'Entrega em 2 a 5 dias úteis após confirmação da encomenda.'),
+                                ('Como posso devolver um produto?', 'Consulte a página Devoluções e reembolsos para o processo completo.'),
+                            ]" t-as="faq">
+                                <div class="accordion-item">
+                                    <h2 class="accordion-header">
+                                        <button class="accordion-button collapsed" type="button"
+                                                data-bs-toggle="collapse"
+                                                t-attf-data-bs-target="#atpFaq#{faq_index}">
+                                            <t t-esc="faq[0]"/>
+                                        </button>
+                                    </h2>
+                                    <div t-attf-id="atpFaq#{faq_index}" class="accordion-collapse collapse"
+                                         data-bs-parent="#atpFaqAccordion">
+                                        <div class="accordion-body" t-esc="faq[1]"/>
+                                    </div>
+                                </div>
+                            </t>
+                        </div>
+                        <div class="text-center mt-5">
+                            <p>Não encontrou o que procurava?</p>
+                            <a href="/apoio" class="btn atp-btn-primary">Fale connosco</a>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </t>
+    </template>
+
+    <!-- ============================================================
+         /setores — índice
+         ============================================================ -->
+    <template id="sectors_index" name="AllToPack — Setores">
+        <t t-call="website.layout">
+            <div id="wrap" class="atp-packaging-page">
+                <section class="atp-pkg-hero">
+                    <div class="container text-center">
+                        <h1 class="atp-pkg-hero__title">Cada setor, a sua solução.</h1>
+                    </div>
+                </section>
+                <section class="atp-pkg-grid-section">
+                    <div class="container">
+                        <div class="row g-4">
+                            <t t-foreach="sectors" t-as="sector">
+                                <div class="col-md-4">
+                                    <a t-attf-href="/setores/#{sector['slug']}" class="atp-sector-card">
+                                        <h3 class="atp-sector-card__title" t-esc="sector['name']"/>
+                                        <p class="atp-sector-card__text" t-esc="sector['tagline']"/>
+                                    </a>
+                                </div>
+                            </t>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </t>
+    </template>
+
+    <!-- ============================================================
+         /setores/<slug> — página individual
+         ============================================================ -->
+    <template id="sector_page" name="AllToPack — Setor">
+        <t t-call="website.layout">
+            <div id="wrap" class="atp-packaging-page">
+                <section class="atp-pkg-hero">
+                    <div class="container text-center">
+                        <a href="/setores" class="atp-pkg-back">
+                            <i class="fa fa-arrow-left"/> Voltar
+                        </a>
+                        <h1 class="atp-pkg-hero__title" t-esc="sector['name']"/>
+                        <p class="atp-pkg-hero__subtitle" t-esc="sector['tagline']"/>
+                    </div>
+                </section>
+                <section class="atp-pkg-grid-section">
+                    <div class="container" style="max-width: 720px;">
+                        <p class="atp-sector-description" t-esc="sector['description']"/>
+                        <div class="text-center mt-4">
+                            <a href="/shop" class="btn atp-btn-primary">Ver produtos</a>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </t>
+    </template>
+
+    <!-- ============================================================
+         /embalagens-personalizadas
+         ============================================================ -->
+    <template id="custom_packaging_page" name="AllToPack — Embalagens Personalizadas">
+        <t t-call="website.layout">
+            <div id="wrap" class="atp-packaging-page">
+                <section class="atp-pkg-hero">
+                    <div class="container text-center">
+                        <h1 class="atp-pkg-hero__title">A sua marca. A sua embalagem.</h1>
+                        <p class="atp-pkg-hero__subtitle">
+                            Escolha o formato e transforme cada envio numa experiência com identidade.
+                        </p>
+                    </div>
+                </section>
+                <section class="atp-steps-section py-5">
+                    <div class="container">
+                        <h2 class="atp-section-title text-center mb-4">Uma ideia. Três passos.</h2>
+                        <div class="row g-4 text-center">
+                            <div class="col-md-4">
+                                <div class="atp-step-card">
+                                    <span class="atp-step-card__num">01</span>
+                                    <h3 class="atp-step-card__title">Escolha a embalagem</h3>
+                                    <p class="atp-step-card__text">Encontre o formato e as medidas certas para o seu produto.</p>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="atp-step-card">
+                                    <span class="atp-step-card__num">02</span>
+                                    <h3 class="atp-step-card__title">Dê-lhe identidade</h3>
+                                    <p class="atp-step-card__text">Escolha o material, a impressão e envie a sua imagem.</p>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="atp-step-card">
+                                    <span class="atp-step-card__num">03</span>
+                                    <h3 class="atp-step-card__title">Prepare a próxima entrega</h3>
+                                    <p class="atp-step-card__text">Defina a quantidade, consulte o preço e finalize a encomenda.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                <section class="atp-pkg-grid-section pt-0" t-if="products">
+                    <div class="container">
+                        <h2 class="atp-section-title text-center mb-4">Escolha por onde começar.</h2>
+                        <div class="row g-4">
+                            <t t-foreach="products" t-as="product">
+                                <div class="col-6 col-md-3">
+                                    <div class="atp-mini-product-card">
+                                        <span t-field="product.image_512" t-options="{'widget': 'image'}"
+                                              class="atp-mini-product-card__img"/>
+                                        <span class="atp-mini-product-card__name" t-esc="product.name"/>
+                                        <a t-attf-href="/dieline?product_id=#{product.id}" class="btn atp-btn-primary btn-sm w-100 mt-1">
+                                            Personalizar
+                                        </a>
+                                    </div>
+                                </div>
+                            </t>
+                        </div>
+                    </div>
+                </section>
+                <section class="atp-cta py-5">
+                    <div class="container text-center">
+                        <h2 class="atp-cta__title">A embalagem certa começa numa conversa.</h2>
+                        <p class="atp-cta__text mb-4">Conte-nos o que precisa. Nós ajudamos a encontrar a solução.</p>
+                        <a href="/apoio" class="btn atp-btn-primary">Falar com um especialista</a>
+                    </div>
+                </section>
+            </div>
+        </t>
+    </template>
+
+    <!-- ============================================================
+         /solucoes-ecologicas
+         ============================================================ -->
+    <template id="eco_solutions_page" name="AllToPack — Soluções Ecológicas">
+        <t t-call="website.layout">
+            <div id="wrap" class="atp-packaging-page">
+                <section class="atp-eco atp-eco--hero py-5">
+                    <div class="container text-center">
+                        <h1 class="atp-eco__title">Boas escolhas também se embalam.</h1>
+                        <p class="atp-eco__text">Papel, cartão e alternativas pensadas para o futuro.</p>
+                    </div>
+                </section>
+                <section class="atp-pkg-grid-section">
+                    <div class="container" style="max-width: 720px;">
+                        <p>
+                            Na All2Pack priorizamos materiais recicláveis e de origem responsável.
+                            Procure o filtro <strong>"Reciclável"</strong> na listagem de produtos para
+                            encontrar rapidamente as nossas opções mais sustentáveis.
+                        </p>
+                        <div class="text-center mt-4">
+                            <a href="/shop" class="btn atp-btn-primary">Explorar produtos</a>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </t>
+    </template>
+
+    <!-- ============================================================
+         /guia-medidas
+         ============================================================ -->
+    <template id="size_guide_page" name="AllToPack — Guia de Medidas">
+        <t t-call="website.layout">
+            <div id="wrap" class="atp-packaging-page">
+                <section class="atp-pkg-hero">
+                    <div class="container text-center">
+                        <h1 class="atp-pkg-hero__title">Guia de medidas</h1>
+                        <p class="atp-pkg-hero__subtitle">
+                            Como medir corretamente o seu produto para escolher a embalagem certa.
+                        </p>
+                    </div>
+                </section>
+                <section class="atp-pkg-grid-section">
+                    <div class="container" style="max-width: 720px;">
+                        <h3 class="atp-section-title">Medidas interiores (C × L × A)</h3>
+                        <p>
+                            Todas as medidas indicadas nas nossas fichas de produto são
+                            <strong>interiores</strong>. Deixe sempre uma margem para proteger o
+                            produto — recomendamos pelo menos 5 a 10 mm de folga por lado.
+                        </p>
+                    </div>
+                </section>
+            </div>
+        </t>
+    </template>
+
+    <!-- ============================================================
+         /devolucoes
+         ============================================================ -->
+    <template id="returns_page" name="AllToPack — Devoluções e Reembolsos">
+        <t t-call="website.layout">
+            <div id="wrap" class="atp-packaging-page">
+                <section class="atp-pkg-hero">
+                    <div class="container text-center">
+                        <h1 class="atp-pkg-hero__title">Devoluções e reembolsos</h1>
+                    </div>
+                </section>
+                <section class="atp-pkg-grid-section">
+                    <div class="container" style="max-width: 720px;">
+                        <p>
+                            Tem 30 dias após a receção da encomenda para solicitar uma devolução.
+                            Produtos personalizados não são elegíveis para devolução, salvo defeito
+                            de fabrico.
+                        </p>
+                        <p>
+                            Para iniciar uma devolução, contacte-nos através da
+                            <a href="/apoio">página de apoio</a> indicando o número da encomenda.
+                        </p>
+                    </div>
+                </section>
+            </div>
+        </t>
+    </template>
+
+    <!-- ============================================================
+         /privacy
+         ============================================================ -->
+    <template id="privacy_page" name="AllToPack — Privacidade">
+        <t t-call="website.layout">
+            <div id="wrap" class="atp-packaging-page">
+                <section class="atp-pkg-hero">
+                    <div class="container text-center">
+                        <h1 class="atp-pkg-hero__title">Política de Privacidade</h1>
+                    </div>
+                </section>
+                <section class="atp-pkg-grid-section">
+                    <div class="container" style="max-width: 720px;">
+                        <p>
+                            A All2Pack respeita a sua privacidade e trata os seus dados pessoais
+                            de acordo com o Regulamento Geral de Proteção de Dados (RGPD).
+                        </p>
+                        <p>
+                            Para questões sobre os seus dados pessoais, contacte-nos através da
+                            <a href="/apoio">página de apoio</a>.
+                        </p>
+                    </div>
+                </section>
+            </div>
+        </t>
+    </template>
+
+    <!-- ============================================================
+         /sobre
+         ============================================================ -->
+    <template id="about_page" name="AllToPack — Sobre">
+        <t t-call="website.layout">
+            <div id="wrap" class="atp-packaging-page">
+                <section class="atp-pkg-hero">
+                    <div class="container text-center">
+                        <h1 class="atp-pkg-hero__title">Uma embalagem. Infinitas possibilidades.</h1>
+                    </div>
+                </section>
+                <section class="atp-pkg-grid-section">
+                    <div class="container" style="max-width: 720px;">
+                        <p>
+                            A All2Pack é especialista em embalagens para negócios de todas as
+                            dimensões — da caixa que protege à embalagem que surpreende.
+                        </p>
+                        <div class="text-center mt-4">
+                            <a href="/shop" class="btn atp-btn-primary">Explorar produtos</a>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </t>
+    </template>
+
+</odoo>

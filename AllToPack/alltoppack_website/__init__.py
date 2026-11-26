@@ -5,9 +5,9 @@ from . import controllers, models
 
 
 def post_init_hook(env):
-    """Garante que todos os produtos com box_type têm a categoria pública 'Caixas'.
-    Define também o logo da company com o logo ALL2PACK."""
-    categ = env['product.public.category'].search([('name', '=', 'Caixas')], limit=1)
+    """Garante que todos os produtos com box_type têm a categoria pública
+    'Caixas e Embalagens'. Define também o logo da company com o logo ALL2PACK."""
+    categ = env.ref('alltoppack_website.public_categ_boxes', raise_if_not_found=False)
     if categ:
         products = env['product.template'].search([('box_type', '!=', False)])
         for p in products:

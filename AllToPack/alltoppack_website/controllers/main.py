@@ -421,7 +421,7 @@ def _scale_dieline_svg(svg_text, L0, W0, H0, L, W, H):
                 out.append(tok); i += 1
         return 'd="%s"' % ' '.join(out)
 
-    svg = re.sub(r'd="([^"]+)"', scale_path, svg)
+    svg = re.sub(r'\bd="([^"]+)"', scale_path, svg)
 
     # ── 2. Actualizar textos verdes com valores correctos em mm ─────
     # Os textos verdes são dimensões cotadas. Cada <tspan> tem um valor
@@ -760,7 +760,11 @@ class DielineController(http.Controller):
             artwork = json.loads(rec.artwork_json or '{}')
             prefix = '__logo__' if side == 'front' else '__logo_back__'
             side_artwork = {k: v for k, v in artwork.items() if k.startswith(prefix)}
-            svg_text = _inject_logos_into_svg(svg_text, side_artwork, rec.product_id, rec)
+            # side='back' = Exterior (fisicamente o verso da folha) — espelhar
+            # horizontalmente para ficar igual à orientação do editor Logo2D
+            # (ver isMirrored/mirrorSvgX em dieline_logo2d.js).
+            svg_text = _inject_logos_into_svg(
+                svg_text, side_artwork, rec.product_id, rec, mirror=(side == 'back'))
         except Exception:
             pass
 
@@ -930,11 +934,18 @@ def _logo_dataurl_to_svg_element(data_url, x, y, w, h, rot_attr=''):
         data_url, x, y, w, h, rot_attr)
 
 
-def _inject_logos_into_svg(svg_text, artwork, prod, rec):
-    """Injeta todos os logos do artwork_json no SVG escalado, com cotas em mm."""
+def _inject_logos_into_svg(svg_text, artwork, prod, rec, mirror=False):
+    """Injeta todos os logos do artwork_json no SVG escalado, com cotas em mm.
+
+    `mirror=True` (lado Exterior / 'back'): espelha horizontalmente todo o
+    desenho de fundo + posições dos logos — fisicamente corresponde a virar
+    a folha ao contrário, igual ao que o editor Logo2D já faz (ver
+    isMirrored/mirrorSvgX em dieline_logo2d.js). A IMAGEM de cada logo
+    recebe uma contra-transformação para continuar legível (não espelhada).
+    """
     import math, re
 
-    if not artwork:
+    if not artwork and not mirror:
         return svg_text
 
     # Escala entre o SVG original do produto e o SVG desta encomenda
@@ -944,9 +955,15 @@ def _inject_logos_into_svg(svg_text, artwork, prod, rec):
     # Ler viewBox/width do SVG para saber o viewBox original (para escalar dielineX/Y)
     # O SVG pode ter width/height em px — usamos o viewBox se disponível
     vb_scale_x, vb_scale_y = 1.0, 1.0
+    svg_w = 0.0
     m_vb = re.search(r'viewBox=["\']([^"\']+)["\']', svg_text)
     m_w  = re.search(r'<svg[^>]+width=["\']([0-9.]+)["\']', svg_text)
     m_h  = re.search(r'<svg[^>]+height=["\']([0-9.]+)["\']', svg_text)
+    if m_w:
+        try:
+            svg_w = float(m_w.group(1))
+        except Exception:
+            svg_w = 0.0
     if m_vb and m_w and m_h:
         try:
             vb = [float(v) for v in m_vb.group(1).split()]
@@ -957,6 +974,22 @@ def _inject_logos_into_svg(svg_text, artwork, prod, rec):
         except Exception:
             pass
 
+    def _mirror_x(x):
+        return (svg_w - x) if (mirror and svg_w > 0) else x
+
+    # Densidade px/mm real do SVG (coordenadas já escaladas para o tamanho da
+    # encomenda) — usada para que o texto/seta das cotas tenha sempre o mesmo
+    # tamanho FÍSICO (mm) legível, em vez de um nº fixo de "px" que fica
+    # minúsculo em caixas grandes (ex.: 12px numa tela de ~9900px de largura
+    # é ilegível mesmo com zoom, porque o zoom amplia tudo proporcionalmente).
+    px_per_mm = (m_w and float(m_w.group(1)) / rec.box_l) if (m_w and rec.box_l) else 1.0
+    if not px_per_mm or px_per_mm <= 0:
+        px_per_mm = 1.0
+    DIM_FONT_MM = 1.8   # altura do texto da cota, em mm reais
+    dim_font_px = DIM_FONT_MM * px_per_mm
+    dim_offset_px = dim_font_px * 1.3   # offset perpendicular da etiqueta
+    dim_arrow_px = dim_font_px * 0.65   # tamanho da seta
+
     def dim_line_svg(x1, y1, x2, y2, label_mm):
         dx, dy = x2 - x1, y2 - y1
         length = math.sqrt(dx * dx + dy * dy)
@@ -964,27 +997,28 @@ def _inject_logos_into_svg(svg_text, artwork, prod, rec):
             return ''
         ux, uy = dx / length, dy / length
         # offset perpendicular para a etiqueta
-        px, py = -uy * 16, ux * 16
+        px, py = -uy * dim_offset_px, ux * dim_offset_px
         mx, my = (x1 + x2) / 2, (y1 + y2) / 2
-        ar = 8
+        ar = dim_arrow_px
         ax1 = x2 - ar * ux + ar * 0.35 * uy
         ay1 = y2 - ar * uy - ar * 0.35 * ux
         ax2 = x2 - ar * ux - ar * 0.35 * uy
         ay2 = y2 - ar * uy + ar * 0.35 * ux
         stroke = '#0d9488'
         lbl = '%g mm' % round(label_mm, 1)
-        lbl_w = max(52, len(lbl) * 7)
+        lbl_w = max(dim_font_px * 4.3, len(lbl) * dim_font_px * 0.58)
+        lbl_h = dim_font_px * 1.5
         return (
-            '<line x1="%g" y1="%g" x2="%g" y2="%g" stroke="%s" stroke-width="1.5" stroke-dasharray="5 3"/>'
+            '<line x1="%g" y1="%g" x2="%g" y2="%g" stroke="%s" stroke-width="%g" stroke-dasharray="%g %g"/>'
             '<polygon points="%g,%g %g,%g %g,%g" fill="%s"/>'
-            '<rect x="%g" y="%g" width="%g" height="18" fill="white" fill-opacity="0.9"/>'
-            '<text x="%g" y="%g" font-size="12" font-weight="bold" font-family="Arial,sans-serif" '
+            '<rect x="%g" y="%g" width="%g" height="%g" fill="white" fill-opacity="0.9"/>'
+            '<text x="%g" y="%g" font-size="%g" font-weight="bold" font-family="Arial,sans-serif" '
             'fill="%s" text-anchor="middle" dominant-baseline="middle">%s</text>'
         ) % (
-            x1, y1, x2, y2, stroke,
+            x1, y1, x2, y2, stroke, max(1.5, dim_font_px * 0.12), dim_font_px * 0.4, dim_font_px * 0.25,
             x2, y2, ax1, ay1, ax2, ay2, stroke,
-            mx + px - lbl_w / 2, my + py - 9, lbl_w,
-            mx + px, my + py, stroke, lbl,
+            mx + px - lbl_w / 2, my + py - lbl_h / 2, lbl_w, lbl_h,
+            mx + px, my + py, dim_font_px, stroke, lbl,
         )
 
     # Pré-calcular o bbox escalado (SVG-px desta encomenda) de cada logo,
@@ -999,8 +1033,11 @@ def _inject_logos_into_svg(svg_text, artwork, prod, rec):
         bb = pd.get('bbox') if pd else None
         if not bb:
             continue
+        bx_min, bx_max = _scale_pt(bb['minX'], True), _scale_pt(bb['maxX'], True)
+        if mirror and svg_w > 0:
+            bx_min, bx_max = _mirror_x(bx_max), _mirror_x(bx_min)
         all_bboxes.append({
-            'minX': _scale_pt(bb['minX'], True),  'maxX': _scale_pt(bb['maxX'], True),
+            'minX': bx_min, 'maxX': bx_max,
             'minY': _scale_pt(bb['minY'], False), 'maxY': _scale_pt(bb['maxY'], False),
         })
 
@@ -1058,7 +1095,7 @@ def _inject_logos_into_svg(svg_text, artwork, prod, rec):
         if dx0 is None or dy0 is None:
             continue  # sem coordenadas, não é possível injectar
 
-        lx = float(dx0) * sx * vb_scale_x
+        lx = _mirror_x(float(dx0) * sx * vb_scale_x)
         ly = float(dy0) * sy * vb_scale_y
 
         # Dimensões em px no SVG escalado
@@ -1074,7 +1111,11 @@ def _inject_logos_into_svg(svg_text, artwork, prod, rec):
 
         rot_attr = ''
         if rot:
-            rot_attr = ' transform="rotate(%g %g %g)"' % (rot, lx, ly)
+            # Espelho horizontal inverte o sentido de rotação (como ver um
+            # relógio ao espelho) — negar o ângulo para a imagem do logo
+            # continuar a rodar no mesmo sentido visual que no editor 2D.
+            rot_draw = -rot if mirror else rot
+            rot_attr = ' transform="rotate(%g %g %g)"' % (rot_draw, lx, ly)
 
         img_x, img_y = lx - lw / 2, ly - lh / 2
         img_tag = _logo_dataurl_to_svg_element(data_url, img_x, img_y, lw, lh, rot_attr)
@@ -1097,6 +1138,10 @@ def _inject_logos_into_svg(svg_text, artwork, prod, rec):
             b_miny, b_maxy = _sy(bb['minY']), _sy(bb['maxY'])
             e_minx0, e_maxx0 = _sx(ex['minX']), _sx(ex['maxX'])
             e_miny0, e_maxy0 = _sy(ex['minY']), _sy(ex['maxY'])
+            if mirror and svg_w > 0:
+                # Espelhar X troca qual era o mínimo/máximo (min_novo = W - max_antigo)
+                b_minx, b_maxx = _mirror_x(b_maxx), _mirror_x(b_minx)
+                e_minx0, e_maxx0 = _mirror_x(e_maxx0), _mirror_x(e_minx0)
             # Se outro logo estiver no caminho (mesma banda), a cota pára na
             # borda desse logo em vez de atravessar até ao extremo da caixa —
             # evita duas cotas sobrepostas quando há vários logos em fila.
@@ -1111,9 +1156,12 @@ def _inject_logos_into_svg(svg_text, artwork, prod, rec):
             # no browser com geo.unit) e a distância em px ANTES do clamp aos
             # vizinhos — assim não é preciso conhecer geo.unit aqui, e o
             # resultado é exacto (não uma aproximação proporcional).
+            # mirror troca qual label (left/right) corresponde a qual lado,
+            # já que min/max em X foram trocados acima.
+            pd_left, pd_right = (pd.get('right', 0), pd.get('left', 0)) if mirror else (pd.get('left', 0), pd.get('right', 0))
             px_per_mm = None
-            for _lbl, _dist in ((pd.get('left', 0), b_minx - e_minx0),
-                                 (pd.get('right', 0), e_maxx0 - b_maxx),
+            for _lbl, _dist in ((pd_left, b_minx - e_minx0),
+                                 (pd_right, e_maxx0 - b_maxx),
                                  (pd.get('top', 0), b_miny - e_miny0),
                                  (pd.get('bottom', 0), e_maxy0 - b_maxy)):
                 if _lbl and _lbl > 1 and _dist > 1:
@@ -1135,16 +1183,29 @@ def _inject_logos_into_svg(svg_text, artwork, prod, rec):
             if not hit_max_y:
                 inject.append(dim_line_svg(mid_x, e_maxy, mid_x, b_maxy, _mm(e_maxy - b_maxy)))
 
-    if not inject:
-        return svg_text
-
-    block = '\n'.join(inject)
     svg_text = svg_text.rstrip()
-    if svg_text.endswith('</svg>'):
-        svg_text = svg_text[:-6] + block + '\n</svg>'
+
+    # Separar <svg ...> (head) do conteúdo (body) e do fecho </svg>, para
+    # poder envolver só o BODY original (dieline de fundo) num <g> espelhado
+    # quando mirror=True — os logos/cotas injetados (`inject`) já têm as
+    # suas próprias coordenadas pré-calculadas em espaço espelhado (ver
+    # _mirror_x), por isso entram FORA desse <g>, senão seriam espelhados
+    # uma segunda vez.
+    m_open = re.search(r'<svg\b[^>]*>', svg_text)
+    if mirror and svg_w > 0 and m_open:
+        head = svg_text[:m_open.end()]
+        body = svg_text[m_open.end():]
+        if body.endswith('</svg>'):
+            body = body[:-6]
+        body = '<g transform="translate(%g,0) scale(-1,1)">%s</g>' % (svg_w, body)
     else:
-        svg_text = svg_text + block
-    return svg_text
+        head = svg_text[:m_open.end()] if m_open else ''
+        body = svg_text[m_open.end():] if m_open else svg_text
+        if body.endswith('</svg>'):
+            body = body[:-6]
+
+    block = ('\n' + '\n'.join(inject)) if inject else ''
+    return head + body + block + '\n</svg>'
 
 
 class AtpWebsiteSale(WebsiteSale):
@@ -1172,3 +1233,191 @@ class AtpWebsiteSale(WebsiteSale):
                 pass
 
         return result
+
+
+# Validação simples de formato de email, sem caracteres de controlo/quebra
+# de linha (usada antes de qualquer envio de mail.mail ou pesquisa SQL).
+ATP_EMAIL_RE = re.compile(r'^[^\s]+@[^\s]+\.[^\s]+$')
+
+# Versão mais restrita (sem '%'/'_') para pesquisas com '=ilike', onde esses
+# caracteres seriam interpretados como wildcards SQL (ex: /seguir-encomenda).
+ATP_EMAIL_SAFE_ILIKE_RE = re.compile(r'^[^\s@%_]+@[^\s@%_]+\.[^\s@%_]+$')
+
+
+# ── Setores (conteúdo fixo — ver CLAUDE.md / plano Fase 6) ──────────────
+ATP_SECTORS = [
+    {
+        'slug': 'e-commerce',
+        'name': 'E-commerce',
+        'tagline': 'Da primeira encomenda ao próximo unboxing.',
+        'description': (
+            'Embalagens pensadas para proteger durante o transporte e '
+            'surpreender no momento do unboxing, fortalecendo a relação '
+            'com o seu cliente final.'
+        ),
+    },
+    {
+        'slug': 'comercio-e-retalho',
+        'name': 'Comércio e retalho',
+        'tagline': 'Embalagens que levam a sua marca mais longe.',
+        'description': (
+            'Soluções de embalagem e apresentação para loja física e '
+            'online, com identidade visual consistente em cada ponto de '
+            'contacto com o cliente.'
+        ),
+    },
+    {
+        'slug': 'restauracao',
+        'name': 'Restauração',
+        'tagline': 'Boas apresentações, dentro e fora de portas.',
+        'description': (
+            'Embalagens para consumo no local e para entrega, resistentes '
+            'e práticas, sem comprometer a apresentação do seu produto.'
+        ),
+    },
+]
+
+
+class SupportController(http.Controller):
+    """Rotas de apoio, conta e páginas institucionais (Fase 6 do redesign)."""
+
+    @http.route('/apoio', type='http', auth='public', website=True, methods=['GET', 'POST'])
+    def support_page(self, **kwargs):
+        sent = False
+        error = None
+        if http.request.httprequest.method == 'POST':
+            name = (kwargs.get('name') or '').strip()[:140]
+            email = (kwargs.get('email') or '').strip()[:140]
+            message = (kwargs.get('message') or '').strip()[:5000]
+            if not name or not email or not message:
+                error = 'Preencha todos os campos.'
+            elif not ATP_EMAIL_RE.match(email):
+                error = 'Indique um email válido.'
+            else:
+                self._send_support_email(
+                    subject='Apoio ao cliente — %s' % name,
+                    name=name, email=email, message=message,
+                )
+                sent = True
+        return request.render('alltoppack_website.support_page', {
+            'sent': sent, 'error': error,
+        })
+
+    @http.route('/grandes-contas', type='http', auth='public', website=True, methods=['GET', 'POST'])
+    def big_accounts_page(self, **kwargs):
+        sent = False
+        error = None
+        if http.request.httprequest.method == 'POST':
+            name = (kwargs.get('name') or '').strip()[:140]
+            company = (kwargs.get('company') or '').strip()[:140]
+            email = (kwargs.get('email') or '').strip()[:140]
+            phone = (kwargs.get('phone') or '').strip()[:60]
+            message = (kwargs.get('message') or '').strip()[:5000]
+            if not name or not email or not message:
+                error = 'Preencha todos os campos obrigatórios.'
+            elif not ATP_EMAIL_RE.match(email):
+                error = 'Indique um email válido.'
+            else:
+                self._send_support_email(
+                    subject='Grandes contas — %s (%s)' % (name, company or 's/ empresa'),
+                    name=name, email=email, message=message,
+                    extra={'Empresa': company, 'Telefone': phone},
+                )
+                sent = True
+        return request.render('alltoppack_website.big_accounts_page', {
+            'sent': sent, 'error': error,
+        })
+
+    def _send_support_email(self, subject, name, email, message, extra=None):
+        company = request.env.company
+        to_email = company.email or request.env['ir.config_parameter'].sudo().get_param(
+            'alltoppack_website.support_email', 'info@all2pack.pt')
+
+        lines = [
+            '<p><strong>Nome:</strong> %s</p>' % html_escape(name),
+            '<p><strong>Email:</strong> %s</p>' % html_escape(email),
+        ]
+        for label, value in (extra or {}).items():
+            if value:
+                lines.append('<p><strong>%s:</strong> %s</p>' % (
+                    html_escape(label), html_escape(value)))
+        lines.append('<p><strong>Mensagem:</strong><br/>%s</p>' % html_escape(message).replace('\n', '<br/>'))
+
+        request.env['mail.mail'].sudo().create({
+            'subject': subject,
+            'body_html': Markup(''.join(lines)),
+            'email_from': company.email or request.env['mail.message']._get_default_from(),
+            'email_to': to_email,
+            'reply_to': email,
+        }).send()
+
+    @http.route('/seguir-encomenda', type='http', auth='public', website=True, methods=['GET', 'POST'])
+    def track_order_page(self, **kwargs):
+        order = None
+        error = None
+        order_ref = (kwargs.get('order_ref') or '').strip()[:60]
+        order_email = (kwargs.get('email') or '').strip()[:140].lower()
+        if http.request.httprequest.method == 'POST' and order_ref and order_email:
+            if not ATP_EMAIL_SAFE_ILIKE_RE.match(order_email):
+                error = 'Indique um email válido.'
+            else:
+                order = request.env['sale.order'].sudo().search([
+                    ('name', '=', order_ref),
+                    '|', ('partner_id.email', '=ilike', order_email),
+                         ('partner_invoice_id.email', '=ilike', order_email),
+                ], limit=1)
+                if not order:
+                    error = 'Não encontrámos nenhuma encomenda com estes dados.'
+        return request.render('alltoppack_website.track_order_page', {
+            'order': order, 'error': error,
+            'order_ref': order_ref, 'order_email': order_email,
+        })
+
+    @http.route('/faq', type='http', auth='public', website=True)
+    def faq_page(self, **kwargs):
+        return request.render('alltoppack_website.faq_page', {})
+
+    @http.route('/setores', type='http', auth='public', website=True)
+    def sectors_index(self, **kwargs):
+        return request.render('alltoppack_website.sectors_index', {
+            'sectors': ATP_SECTORS,
+        })
+
+    @http.route('/setores/<string:slug>', type='http', auth='public', website=True)
+    def sector_page(self, slug, **kwargs):
+        sector = next((s for s in ATP_SECTORS if s['slug'] == slug), None)
+        if not sector:
+            return request.not_found()
+        return request.render('alltoppack_website.sector_page', {
+            'sector': sector,
+        })
+
+    @http.route('/embalagens-personalizadas', type='http', auth='public', website=True)
+    def custom_packaging_page(self, **kwargs):
+        products = request.env['product.template'].sudo().search([
+            ('is_published', '=', True),
+            ('box_dieline_svg', '!=', False),
+        ], limit=8)
+        return request.render('alltoppack_website.custom_packaging_page', {
+            'products': products,
+        })
+
+    @http.route('/solucoes-ecologicas', type='http', auth='public', website=True)
+    def eco_solutions_page(self, **kwargs):
+        return request.render('alltoppack_website.eco_solutions_page', {})
+
+    @http.route('/guia-medidas', type='http', auth='public', website=True)
+    def size_guide_page(self, **kwargs):
+        return request.render('alltoppack_website.size_guide_page', {})
+
+    @http.route('/devolucoes', type='http', auth='public', website=True)
+    def returns_page(self, **kwargs):
+        return request.render('alltoppack_website.returns_page', {})
+
+    @http.route('/privacy', type='http', auth='public', website=True)
+    def privacy_page(self, **kwargs):
+        return request.render('alltoppack_website.privacy_page', {})
+
+    @http.route('/sobre', type='http', auth='public', website=True)
+    def about_page(self, **kwargs):
+        return request.render('alltoppack_website.about_page', {})

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
 
-    <!-- Redireciona o item "Shop" do menu para /produtos -->
+    <!-- Redireciona o item "Shop" do menu para /shop -->
     <record id="website_sale.menu_shop" model="website.menu">
-        <field name="url">/produtos</field>
+        <field name="url">/shop</field>
     </record>
 
     <!-- ============================================================
@@ -12,43 +12,71 @@
     <template id="homepage" inherit_id="website.homepage" name="AllToPack Homepage">
         <xpath expr="//div[@id='wrap']" position="replace">
             <div id="wrap">
+                <t t-set="atp_bestsellers"
+                   t-value="request.env['product.template'].sudo().search([('is_published', '=', True)], order='create_date desc', limit=4)"/>
+                <t t-set="atp_categ_boxes" t-value="request.env.ref('alltoppack_website.public_categ_boxes', raise_if_not_found=False)"/>
+                <t t-set="atp_categ_bags" t-value="request.env.ref('alltoppack_website.public_categ_bags', raise_if_not_found=False)"/>
 
                 <!-- ── HERO ── -->
-                <section class="atp-hero d-flex align-items-center">
-                    <div class="container text-center">
-                        <h1 class="atp-hero__title">Embalagens que protegem o que importa</h1>
-                        <p class="atp-hero__subtitle">
-                            Soluções completas em embalagem para o seu negócio.
-                        </p>
-                        <a href="/produtos" class="btn atp-btn-primary atp-btn-primary--lg mt-3">
-                            Ver Produtos
+                <section class="atp-hero">
+                    <div class="container atp-hero__container">
+                        <img src="/alltoppack_website/static/src/img/home/hero.jpg"
+                             class="atp-hero__bgimg" alt="Embalagens AllToPack"/>
+                        <div class="row">
+                            <div class="col-lg-6">
+                                <p class="atp-hero__eyebrow">Para cada produto. Para cada marca.</p>
+                                <h1 class="atp-hero__title">
+                                    Boas ideias merecem boas<br/>
+                                    <span class="atp-hero__title--accent">embalagens.</span>
+                                </h1>
+                                <p class="atp-hero__subtitle">
+                                    Da caixa que protege à embalagem que surpreende. Tudo o que o seu negócio
+                                    precisa, num só lugar.
+                                </p>
+                                <div class="atp-hero__actions mt-4">
+                                    <a href="/shop" class="btn atp-btn-primary atp-btn-primary--lg">
+                                        Explorar produtos <i class="fa fa-arrow-right"/>
+                                    </a>
+                                    <a href="/embalagens-personalizadas" class="btn atp-btn-secondary atp-btn-secondary--lg">
+                                        Personalizar <i class="fa fa-arrow-right"/>
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                        <a href="/embalagens-personalizadas" class="atp-hero__badge">
+                            <i class="fa fa-pencil atp-hero__badge-icon"/>
+                            <span>
+                                <strong>A sua marca, por fora também.</strong>
+                                <small>Descubra as possibilidades de personalização.</small>
+                            </span>
                         </a>
                     </div>
                 </section>
 
-                <!-- ── FEATURES ── -->
+                <!-- ── PARA TODAS AS NECESSIDADES ── -->
                 <section class="atp-features py-5">
                     <div class="container">
+                        <h2 class="atp-section-title text-center mb-4">Para todas as necessidades</h2>
                         <div class="row g-4 text-center">
                             <div class="col-md-4">
                                 <div class="atp-feature-card p-4">
                                     <div class="atp-feature-card__icon mb-3">
-                                        <i class="fa fa-shield fa-2x"/>
+                                        <i class="fa fa-cube fa-2x"/>
                                     </div>
-                                    <h3 class="atp-feature-card__title">Qualidade garantida</h3>
+                                    <h3 class="atp-feature-card__title">Embalagens e complementos</h3>
                                     <p class="atp-feature-card__text">
-                                        Materiais certificados e testados para proteger os seus produtos.
+                                        Para todas as necessidades, da expedição à apresentação.
                                     </p>
                                 </div>
                             </div>
                             <div class="col-md-4">
                                 <div class="atp-feature-card p-4">
                                     <div class="atp-feature-card__icon mb-3">
-                                        <i class="fa fa-truck fa-2x"/>
+                                        <i class="fa fa-paint-brush fa-2x"/>
                                     </div>
-                                    <h3 class="atp-feature-card__title">Entrega rápida</h3>
+                                    <h3 class="atp-feature-card__title">A sua marca, por fora também</h3>
                                     <p class="atp-feature-card__text">
-                                        Logística eficiente para que receba a sua encomenda no prazo.
+                                        Descubra as possibilidades de personalização.
                                     </p>
                                 </div>
                             </div>
@@ -57,9 +85,9 @@
                                     <div class="atp-feature-card__icon mb-3">
                                         <i class="fa fa-leaf fa-2x"/>
                                     </div>
-                                    <h3 class="atp-feature-card__title">Sustentável</h3>
+                                    <h3 class="atp-feature-card__title">Escolhas mais conscientes</h3>
                                     <p class="atp-feature-card__text">
-                                        Opções eco-friendly que respeitam o meio ambiente.
+                                        Materiais e soluções recicláveis.
                                     </p>
                                 </div>
                             </div>
@@ -67,28 +95,189 @@
                     </div>
                 </section>
 
-                <!-- ── PRODUTOS EM DESTAQUE ── -->
-                <section class="atp-featured-products py-5">
+                <!-- ── ESCOLHA A SUA FAMÍLIA ── -->
+                <section class="atp-families py-5">
                     <div class="container">
-                        <h2 class="atp-section-title text-center mb-4">Produtos em Destaque</h2>
+                        <p class="atp-section-eyebrow">Encontre o que precisa</p>
+                        <h2 class="atp-section-title mb-2">Há uma solução para cada ideia.</h2>
+                        <a href="/shop" class="atp-families__all mb-4 d-inline-block">
+                            Todos os produtos <i class="fa fa-arrow-right"/>
+                        </a>
+                        <div class="atp-families__grid">
+                            <a t-attf-href="/shop/category/#{slug(atp_categ_boxes) if atp_categ_boxes else ''}" class="atp-family-card">
+                                <span class="atp-family-card__img">
+                                    <img src="/alltoppack_website/static/src/img/home/family-caixas.jpg" alt="Caixas e Embalagens"/>
+                                </span>
+                                <span class="atp-family-card__body">
+                                    <span class="atp-family-card__name">Caixas e Embalagens</span>
+                                    <span class="atp-family-card__text">Da expedição à apresentação.</span>
+                                </span>
+                                <i class="fa fa-arrow-right atp-family-card__arrow"/>
+                            </a>
+                            <a t-attf-href="/shop/category/#{slug(atp_categ_bags) if atp_categ_bags else ''}" class="atp-family-card">
+                                <span class="atp-family-card__img">
+                                    <img src="/alltoppack_website/static/src/img/home/family-envelopes.jpg" alt="Envelopes e Sacos"/>
+                                </span>
+                                <span class="atp-family-card__body">
+                                    <span class="atp-family-card__name">Envelopes e Sacos</span>
+                                    <span class="atp-family-card__text">Uma boa impressão, em cada entrega.</span>
+                                </span>
+                                <i class="fa fa-arrow-right atp-family-card__arrow"/>
+                            </a>
+                            <a href="/shop" class="atp-family-card">
+                                <span class="atp-family-card__img">
+                                    <img src="/alltoppack_website/static/src/img/home/family-fitas.jpg" alt="Fitas"/>
+                                </span>
+                                <span class="atp-family-card__body">
+                                    <span class="atp-family-card__name">Fitas</span>
+                                    <span class="atp-family-card__text">O detalhe que fecha bem.</span>
+                                </span>
+                                <i class="fa fa-arrow-right atp-family-card__arrow"/>
+                            </a>
+                            <a href="/shop" class="atp-family-card">
+                                <span class="atp-family-card__img">
+                                    <img src="/alltoppack_website/static/src/img/home/family-protecao.jpg" alt="Proteção e Enchimento"/>
+                                </span>
+                                <span class="atp-family-card__body">
+                                    <span class="atp-family-card__name">Proteção e Enchimento</span>
+                                    <span class="atp-family-card__text">Para chegar intacto.</span>
+                                </span>
+                                <i class="fa fa-arrow-right atp-family-card__arrow"/>
+                            </a>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ── PERSONALIZAÇÃO ── -->
+                <section class="atp-personalize py-5">
+                    <div class="container">
+                        <div class="atp-personalize__box row g-0 align-items-stretch">
+                            <div class="col-lg-6 atp-personalize__text">
+                                <p class="atp-personalize__eyebrow">Não é só uma embalagem.</p>
+                                <h2 class="atp-personalize__title">É o primeiro olá da sua marca.</h2>
+                                <p class="atp-personalize__subtitle">
+                                    Crie embalagens com personalidade. Escolha o formato, adicione o
+                                    seu design e dê vida à sua próxima ideia.
+                                </p>
+                                <a href="/embalagens-personalizadas" class="btn atp-btn-primary mt-3">
+                                    Vamos criar a sua
+                                </a>
+                            </div>
+                            <div class="col-lg-6 d-none d-lg-block atp-personalize__imgwrap">
+                                <img src="/alltoppack_website/static/src/img/home/personalize.jpg"
+                                     class="atp-personalize__img" alt="Embalagem personalizada"/>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ── PRODUTOS EM DESTAQUE ── -->
+                <section class="atp-featured-products py-5" t-if="atp_bestsellers">
+                    <div class="container">
+                        <h2 class="atp-section-title text-center mb-4">Prontos para o seu dia a dia.</h2>
+                        <div class="row g-4">
+                            <t t-foreach="atp_bestsellers" t-as="product">
+                                <div class="col-6 col-md-3">
+                                    <a t-attf-href="/shop/#{slug(product)}" class="atp-mini-product-card">
+                                        <span t-field="product.image_512" t-options="{'widget': 'image'}"
+                                              class="atp-mini-product-card__img"/>
+                                        <span class="atp-mini-product-card__name" t-esc="product.name"/>
+                                        <span class="atp-mini-product-card__price"
+                                              t-field="product.list_price"
+                                              t-options="{'widget': 'monetary', 'display_currency': product.currency_id}"/>
+                                    </a>
+                                </div>
+                            </t>
+                        </div>
                         <div class="text-center mt-4">
-                            <a href="/produtos" class="btn atp-btn-secondary">
+                            <a href="/shop" class="btn atp-btn-secondary">
                                 Ver todos os produtos
                             </a>
                         </div>
                     </div>
                 </section>
 
-                <!-- ── CTA FINAL ── -->
-                <section class="atp-cta py-5">
-                    <div class="container text-center">
-                        <h2 class="atp-cta__title">Pronto para encomendar?</h2>
-                        <p class="atp-cta__text mb-4">
-                            Fale connosco e encontre a solução certa para o seu negócio.
-                        </p>
-                        <a href="/contactus" class="btn atp-btn-primary">
-                            Contacte-nos
+                <!-- ── SETORES ── -->
+                <section class="atp-sectors py-5">
+                    <div class="container">
+                        <h2 class="atp-section-title mb-2">Cada setor, a sua solução.</h2>
+                        <a href="/setores" class="atp-families__all mb-4 d-inline-block">
+                            Ver setores <i class="fa fa-arrow-right"/>
                         </a>
+                        <div class="row g-4">
+                            <div class="col-md-4">
+                                <a href="/setores/e-commerce" class="atp-sector-card"
+                                   style="background-image:url('/alltoppack_website/static/src/img/home/sector-ecommerce.jpg')">
+                                    <span class="atp-sector-card__badge">
+                                        <span class="atp-sector-card__title">E-commerce</span>
+                                        <span class="atp-sector-card__text">
+                                            Da primeira encomenda ao próximo unboxing.
+                                        </span>
+                                    </span>
+                                </a>
+                            </div>
+                            <div class="col-md-4">
+                                <a href="/setores/comercio-e-retalho" class="atp-sector-card"
+                                   style="background-image:url('/alltoppack_website/static/src/img/home/sector-retalho.jpg')">
+                                    <span class="atp-sector-card__badge">
+                                        <span class="atp-sector-card__title">Comércio e retalho</span>
+                                        <span class="atp-sector-card__text">
+                                            Embalagens que levam a sua marca mais longe.
+                                        </span>
+                                    </span>
+                                </a>
+                            </div>
+                            <div class="col-md-4">
+                                <a href="/setores/restauracao" class="atp-sector-card"
+                                   style="background-image:url('/alltoppack_website/static/src/img/home/sector-restauracao.jpg')">
+                                    <span class="atp-sector-card__badge">
+                                        <span class="atp-sector-card__title">Restauração</span>
+                                        <span class="atp-sector-card__text">
+                                            Boas apresentações, dentro e fora de portas.
+                                        </span>
+                                    </span>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ── SUSTENTABILIDADE ── -->
+                <section class="atp-eco py-5">
+                    <div class="container">
+                        <div class="atp-eco__box row g-0 align-items-stretch">
+                            <div class="col-lg-6 d-none d-lg-block atp-eco__imgwrap">
+                                <img src="/alltoppack_website/static/src/img/home/eco.jpg"
+                                     class="atp-eco__img" alt="Soluções ecológicas"/>
+                            </div>
+                            <div class="col-lg-6 atp-eco__text">
+                                <p class="atp-eco__eyebrow">Menos impacto. Mais intenção.</p>
+                                <h2 class="atp-eco__title">Boas escolhas também se embalam.</h2>
+                                <p class="atp-eco__subtitle mb-4">
+                                    Papel, cartão e alternativas pensadas para o futuro.
+                                </p>
+                                <a href="/solucoes-ecologicas" class="atp-eco__link">
+                                    Explorar soluções recicláveis <i class="fa fa-arrow-right"/>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ── CTA FINAL ── -->
+                <section class="atp-cta pb-5">
+                    <div class="container">
+                        <div class="atp-cta__box d-flex align-items-center justify-content-between flex-wrap gap-3">
+                            <div>
+                                <h2 class="atp-cta__title">A embalagem certa começa numa conversa.</h2>
+                                <p class="atp-cta__text mb-0">
+                                    Conte-nos o que precisa. Nós ajudamos a encontrar a solução.
+                                </p>
+                            </div>
+                            <a href="/apoio" class="btn atp-btn-secondary atp-btn-secondary--lg flex-shrink-0">
+                                Falar com um especialista <i class="fa fa-arrow-right"/>
+                            </a>
+                        </div>
                     </div>
                 </section>
 

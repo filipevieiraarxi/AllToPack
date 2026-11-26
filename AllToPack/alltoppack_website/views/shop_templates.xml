@@ -6,29 +6,6 @@
          ============================================================ -->
     <template id="shop_page" inherit_id="website_sale.products" name="AllToPack Shop">
 
-        <!-- Cabeçalho da shop -->
-        <xpath expr="//div[@id='wrap']" position="inside">
-            <div class="atp-shop-header py-4">
-                <div class="container">
-                    <h1 class="atp-shop-header__title">Os Nossos Produtos</h1>
-                    <p class="atp-shop-header__subtitle">
-                        Encontre a embalagem certa para cada necessidade.
-                    </p>
-                </div>
-            </div>
-            <div class="atp-shop-banner container mb-4">
-                <div class="row align-items-center">
-                    <div class="col-md-8">
-                        <p class="atp-shop-banner__text mb-0">
-                            <i class="fa fa-tag me-2"/>
-                            Preços especiais para encomendas a granel —
-                            <a href="/contactus">fale connosco</a>.
-                        </p>
-                    </div>
-                </div>
-            </div>
-        </xpath>
-
         <!-- Força o sidebar a estar sempre visível -->
         <xpath expr="//t[@t-set='hasLeftColumn']" position="replace">
             <t t-set="hasLeftColumn" t-value="True"/>
@@ -39,11 +16,52 @@
             <attribute name="t-attf-class">#{'o_wsale_layout_list' if layout_mode == 'list' else ''} col-lg-9</attribute>
         </xpath>
 
+        <!-- Breadcrumb "Início / ..." (substitui o nativo, que diz "Products") -->
+        <xpath expr="//t[@t-call='website_sale.products_breadcrumb']" position="replace">
+            <ol class="breadcrumb d-none d-lg-flex w-100 p-0 small atp-shop-breadcrumb">
+                <li class="breadcrumb-item"><a href="/">Início</a></li>
+                <t t-if="category">
+                    <t t-foreach="category.parents_and_self" t-as="bc_cat">
+                        <li t-if="bc_cat == category" class="breadcrumb-item active" t-esc="bc_cat.name"/>
+                        <li t-else="" class="breadcrumb-item">
+                            <a t-att-href="keep('/shop/category/' + slug(bc_cat), category=0)" t-esc="bc_cat.name"/>
+                        </li>
+                    </t>
+                </t>
+                <li t-else="" class="breadcrumb-item active">Todos os produtos</li>
+            </ol>
+        </xpath>
+
+        <!-- Cabeçalho estilo Figma: eyebrow + título + subtítulo + tabs de categoria.
+             Mostrado sempre (com ou sem categoria selecionada). -->
+        <xpath expr="//h1[@t-if='category']" position="replace">
+            <p class="atp-section-eyebrow">Encontre a sua solução</p>
+            <h1 class="atp-shop-categ__title" t-esc="category.name if category else 'Tudo para embalar melhor.'"/>
+            <p t-if="category and category.website_description" class="atp-shop-categ__subtitle" t-field="category.website_description"/>
+            <p t-elif="not category" class="atp-shop-categ__subtitle">De soluções do dia a dia a embalagens com a identidade da sua marca.</p>
+            <div class="atp-shop-categ__tabs">
+                <a href="/shop" t-attf-class="atp-shop-categ__tab #{'active' if not category else ''}">Todos</a>
+                <t t-foreach="request.env['product.public.category'].sudo().search([('parent_id', '=', False)], order='sequence, name')" t-as="sib_cat">
+                    <a t-att-href="keep('/shop/category/' + slug(sib_cat), category=0)"
+                       t-attf-class="atp-shop-categ__tab #{'active' if category and sib_cat == category else ''}"
+                       t-esc="sib_cat.name"/>
+                </t>
+            </div>
+        </xpath>
+
+        <!-- Contagem de produtos + título "Filtrar" na sidebar -->
+        <xpath expr="//div[hasclass('products_header')]/t[@t-if=&quot;is_view_active('website_sale.search')&quot;]" position="before">
+            <p class="atp-shop-categ__count me-auto d-none d-lg-block"><t t-esc="search_count"/> produtos</p>
+        </xpath>
+        <xpath expr="//div[hasclass('o_wsale_products_grid_before_rail')]/t[@t-set='is_sidebar_collapsible']" position="before">
+            <h2 class="atp-sidebar__title">Filtrar</h2>
+        </xpath>
+
         <!-- BoxFinder card — antes das categorias no sidebar.
-             Exclusivo da categoria "Caixas": filtrar por L/W/H não faz sentido
-             noutras categorias (Sacos, Etiquetas…) nem na loja geral. -->
+             Exclusivo da categoria "Caixas e Embalagens": filtrar por L/W/H não
+             faz sentido noutras categorias (Sacos, Fitas…) nem na loja geral. -->
         <xpath expr="//div[@t-if='opt_wsale_categories']" position="before">
-            <t t-if="category and category.name == 'Caixas'">
+            <t t-if="category and category.name == 'Caixas e Embalagens'">
                 <div class="atp-sidebar-card atp-boxfinder mb-3">
                     <div class="atp-sidebar-card__title">
                         <i class="fa fa-search me-1"/>BoxFinder
@@ -77,10 +95,10 @@
             </t>
         </xpath>
 
-        <!-- Na categoria "Caixas", substitui o price range pelo card de contacto.
+        <!-- Na categoria "Caixas e Embalagens", substitui o price range pelo card de contacto.
              Nas outras categorias / loja geral, mantém o price range original. -->
         <xpath expr="//t[@t-call='website_sale.filter_products_price']" position="before">
-            <t t-if="category and category.name == 'Caixas'">
+            <t t-if="category and category.name == 'Caixas e Embalagens'">
                 <div class="atp-sidebar-card atp-sidebar-contact mt-3">
                     <div class="atp-sidebar-card__title">
                         <i class="fa fa-question-circle me-1"/>Looking for a different box model?
@@ -91,7 +109,19 @@
             </t>
         </xpath>
         <xpath expr="//t[@t-call='website_sale.filter_products_price']" position="attributes">
-            <attribute name="t-if">opt_wsale_filter_price and opt_wsale_attributes and not (category and category.name == 'Caixas')</attribute>
+            <attribute name="t-if">opt_wsale_filter_price and opt_wsale_attributes and not (category and category.name == 'Caixas e Embalagens')</attribute>
+        </xpath>
+
+        <!-- Empty state (Figma: "Vamos encontrar outra solução?") -->
+        <xpath expr="//div[@t-if='products']" position="after">
+            <div t-if="not products" class="atp-empty-state text-center py-5">
+                <i class="fa fa-search atp-empty-state__icon mb-3"/>
+                <h3 class="atp-empty-state__title">Vamos encontrar outra solução?</h3>
+                <p class="atp-empty-state__text">
+                    Experimente remover um filtro ou pesquisar outro termo.
+                </p>
+                <a href="/apoio" class="btn atp-btn-secondary mt-2">Pedir ajuda</a>
+            </div>
         </xpath>
 
     </template>
