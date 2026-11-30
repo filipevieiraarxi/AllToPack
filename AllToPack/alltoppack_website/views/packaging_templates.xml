@@ -6,8 +6,13 @@
         <t t-call="website.layout">
             <div id="wrap" class="atp-packaging-page">
                 <section class="atp-pkg-hero">
-                    <div class="container text-center">
-                        <h1 class="atp-pkg-hero__title">O que procura?</h1>
+                    <div class="container">
+                        <ol class="breadcrumb atp-pkg-breadcrumb">
+                            <li class="breadcrumb-item"><a href="/">Início</a></li>
+                            <li class="breadcrumb-item active">Todos os produtos</li>
+                        </ol>
+                        <p class="atp-section-eyebrow">Encontre a sua solução</p>
+                        <h1 class="atp-pkg-hero__title">Para cada produto. Para cada marca.</h1>
                     </div>
                 </section>
                 <section class="atp-pkg-grid-section">
@@ -15,10 +20,21 @@
                         <div class="atp-pkg-grid">
                             <t t-foreach="categories" t-as="cat">
                                 <a t-att-href="cat['url']" class="atp-pkg-card">
-                                    <span class="atp-pkg-card__name">
-                                        <t t-esc="cat['name']"/>
-                                    </span>
-                                    <i class="fa fa-chevron-right atp-pkg-card__arrow"/>
+                                    <div class="atp-pkg-card__media">
+                                        <img t-if="cat['has_image']"
+                                             t-att-src="'/web/image/product.public.category/%d/image_512' % cat['id']"
+                                             t-att-alt="cat['name']"/>
+                                        <i t-else="" class="fa fa-cube atp-pkg-card__placeholder"/>
+                                    </div>
+                                    <div class="atp-pkg-card__body">
+                                        <div class="atp-pkg-card__text">
+                                            <span class="atp-pkg-card__name">
+                                                <t t-esc="cat['name']"/>
+                                            </span>
+                                            <span t-if="cat['tagline']" class="atp-pkg-card__tagline" t-esc="cat['tagline']"/>
+                                        </div>
+                                        <i class="fa fa-chevron-right atp-pkg-card__arrow"/>
+                                    </div>
                                 </a>
                             </t>
                         </div>
@@ -33,13 +49,17 @@
         <t t-call="website.layout">
             <div id="wrap" class="atp-packaging-page">
                 <section class="atp-pkg-hero">
-                    <div class="container text-center">
-                        <a href="/produtos" class="atp-pkg-back">
-                            <i class="fa fa-arrow-left"/> Voltar
-                        </a>
+                    <div class="container">
+                        <ol class="breadcrumb atp-pkg-breadcrumb">
+                            <li class="breadcrumb-item"><a href="/">Início</a></li>
+                            <li class="breadcrumb-item"><a href="/produtos">Todos os produtos</a></li>
+                            <li class="breadcrumb-item active" t-esc="parent.name"/>
+                        </ol>
+                        <p class="atp-section-eyebrow">Encontre a sua solução</p>
                         <h1 class="atp-pkg-hero__title">
                             <t t-esc="parent.name"/>
                         </h1>
+                        <p t-if="parent.website_description" class="atp-pkg-hero__subtitle" t-field="parent.website_description"/>
                     </div>
                 </section>
                 <section class="atp-pkg-grid-section">
@@ -47,10 +67,21 @@
                         <div class="atp-pkg-grid">
                             <t t-foreach="categories" t-as="cat">
                                 <a t-att-href="cat['url']" class="atp-pkg-card">
-                                    <span class="atp-pkg-card__name">
-                                        <t t-esc="cat['name']"/>
-                                    </span>
-                                    <i class="fa fa-chevron-right atp-pkg-card__arrow"/>
+                                    <div class="atp-pkg-card__media">
+                                        <img t-if="cat['has_image']"
+                                             t-att-src="'/web/image/product.public.category/%d/image_512' % cat['id']"
+                                             t-att-alt="cat['name']"/>
+                                        <i t-else="" class="fa fa-cube atp-pkg-card__placeholder"/>
+                                    </div>
+                                    <div class="atp-pkg-card__body">
+                                        <div class="atp-pkg-card__text">
+                                            <span class="atp-pkg-card__name">
+                                                <t t-esc="cat['name']"/>
+                                            </span>
+                                            <span t-if="cat['tagline']" class="atp-pkg-card__tagline" t-esc="cat['tagline']"/>
+                                        </div>
+                                        <i class="fa fa-chevron-right atp-pkg-card__arrow"/>
+                                    </div>
                                 </a>
                             </t>
                         </div>

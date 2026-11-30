@@ -9,7 +9,7 @@ import os
 
 from odoo import http
 from odoo.http import request
-from odoo.tools import html_escape
+from odoo.tools import html_escape, html2plaintext
 from odoo.tools.misc import find_in_path
 from markupsafe import Markup
 from odoo.addons.website_sale.controllers.main import WebsiteSale
@@ -505,6 +505,17 @@ def _scale_dim_value(orig, is_vert, L0, W0, H0, sx, sy, sw):
 
 class PackagingController(http.Controller):
 
+    def _category_card(self, rec, ih):
+        tagline = html2plaintext(rec.website_description or '').strip()
+        return {
+            'id': rec.id,
+            'name': rec.name,
+            'has_image': bool(rec.image_1920),
+            'tagline': tagline.splitlines()[0] if tagline else '',
+            'has_children': bool(rec.child_id),
+            'url': '/produtos/%s' % ih._slug(rec) if rec.child_id else '/shop?category=%d' % rec.id,
+        }
+
     @http.route(['/produtos', '/packaging'], type='http', auth='public', website=True)
     def packaging_index(self, **kwargs):
         recs = request.env['product.public.category'].sudo().search(
@@ -512,14 +523,7 @@ class PackagingController(http.Controller):
             order='sequence, name',
         )
         ih = request.env['ir.http']
-        categories = []
-        for rec in recs:
-            categories.append({
-                'id': rec.id,
-                'name': rec.name,
-                'has_children': bool(rec.child_id),
-                'url': '/produtos/%s' % ih._slug(rec) if rec.child_id else '/shop?category=%d' % rec.id,
-            })
+        categories = [self._category_card(rec, ih) for rec in recs]
         return request.render('alltoppack_website.packaging_index', {'categories': categories})
 
     @http.route('/produtos/<path:slug>', type='http', auth='public', website=True)
@@ -534,14 +538,7 @@ class PackagingController(http.Controller):
             return request.not_found()
         ih = request.env['ir.http']
         if cat.child_id:
-            children = []
-            for c in cat.child_id.sorted('sequence'):
-                children.append({
-                    'id': c.id,
-                    'name': c.name,
-                    'has_children': bool(c.child_id),
-                    'url': '/shop?category=%d' % c.id,
-                })
+            children = [self._category_card(c, ih) for c in cat.child_id.sorted('sequence')]
             return request.render('alltoppack_website.packaging_subcategory', {
                 'parent': cat,
                 'categories': children,
@@ -1249,6 +1246,7 @@ ATP_SECTORS = [
     {
         'slug': 'e-commerce',
         'name': 'E-commerce',
+        'image': '/alltoppack_website/static/src/img/home/sector-ecommerce.jpg',
         'tagline': 'Da primeira encomenda ao próximo unboxing.',
         'description': (
             'Embalagens pensadas para proteger durante o transporte e '
@@ -1259,6 +1257,7 @@ ATP_SECTORS = [
     {
         'slug': 'comercio-e-retalho',
         'name': 'Comércio e retalho',
+        'image': '/alltoppack_website/static/src/img/home/sector-retalho.jpg',
         'tagline': 'Embalagens que levam a sua marca mais longe.',
         'description': (
             'Soluções de embalagem e apresentação para loja física e '
@@ -1269,10 +1268,110 @@ ATP_SECTORS = [
     {
         'slug': 'restauracao',
         'name': 'Restauração',
+        'image': '/alltoppack_website/static/src/img/home/sector-restauracao.jpg',
         'tagline': 'Boas apresentações, dentro e fora de portas.',
         'description': (
             'Embalagens para consumo no local e para entrega, resistentes '
             'e práticas, sem comprometer a apresentação do seu produto.'
+        ),
+    },
+    {
+        'slug': 'industria',
+        'name': 'Indústria',
+        'tagline': 'Proteção robusta para o seu processo produtivo.',
+        'description': (
+            'Embalagens e materiais de proteção pensados para o volume e '
+            'as exigências do dia a dia industrial.'
+        ),
+    },
+    {
+        'slug': 'escritorios',
+        'name': 'Escritórios',
+        'tagline': 'Organização e expedição para o seu espaço de trabalho.',
+        'description': (
+            'Caixas e consumíveis para arquivar, organizar e enviar tudo o '
+            'que o seu escritório precisa.'
+        ),
+    },
+    {
+        'slug': 'mudancas-e-obras',
+        'name': 'Mudanças e Obras',
+        'tagline': 'Caixas reforçadas para cada etapa da mudança.',
+        'description': (
+            'Soluções resistentes para embalar, transportar e proteger '
+            'bens em mudanças e obras.'
+        ),
+    },
+    {
+        'slug': 'arquivo-e-arrumacao',
+        'name': 'Arquivo e Arrumação',
+        'tagline': 'Espaço arrumado, documentos protegidos.',
+        'description': (
+            'Caixas de arquivo e soluções de arrumação para manter tudo '
+            'acessível e em segurança.'
+        ),
+    },
+    {
+        'slug': 'saude',
+        'name': 'Saúde',
+        'tagline': 'Proteção e higiene em cada envio.',
+        'description': (
+            'Embalagens adequadas ao transporte e armazenamento de '
+            'produtos do setor da saúde.'
+        ),
+    },
+    {
+        'slug': 'textil',
+        'name': 'Têxtil',
+        'tagline': 'Da confeção à entrega, sem perder a apresentação.',
+        'description': (
+            'Sacos, caixas e proteção pensados para peças têxteis, da loja '
+            'ao cliente final.'
+        ),
+    },
+    {
+        'slug': 'expedicao-e-transportes',
+        'name': 'Expedição e Transportes',
+        'tagline': 'Cada envio, pronto para seguir viagem.',
+        'description': (
+            'Embalagens e fitas pensadas para expedição eficiente e '
+            'transporte seguro.'
+        ),
+    },
+    {
+        'slug': 'eventos',
+        'name': 'Eventos',
+        'tagline': 'Do planeamento à logística, tudo bem embalado.',
+        'description': (
+            'Soluções práticas para transportar, organizar e apresentar '
+            'material em eventos.'
+        ),
+    },
+    {
+        'slug': 'presentes-e-ofertas',
+        'name': 'Presentes e Ofertas',
+        'tagline': 'Embalagens com o toque certo para cada oferta.',
+        'description': (
+            'Caixas e sacos pensados para valorizar presentes e ofertas, '
+            'com a apresentação que merecem.'
+        ),
+    },
+    {
+        'slug': 'pascoa',
+        'name': 'Páscoa',
+        'tagline': 'Embalagens especiais para a época da Páscoa.',
+        'description': (
+            'Soluções sazonais para presentear e embalar com espírito de '
+            'Páscoa.'
+        ),
+    },
+    {
+        'slug': 'natal',
+        'name': 'Natal',
+        'tagline': 'Embalagens especiais para a época natalícia.',
+        'description': (
+            'Soluções sazonais para presentear e embalar com espírito '
+            'natalício.'
         ),
     },
 ]
@@ -1417,6 +1516,14 @@ class SupportController(http.Controller):
     @http.route('/privacy', type='http', auth='public', website=True)
     def privacy_page(self, **kwargs):
         return request.render('alltoppack_website.privacy_page', {})
+
+    @http.route('/termos-e-condicoes', type='http', auth='public', website=True)
+    def terms_page(self, **kwargs):
+        return request.render('alltoppack_website.terms_page', {})
+
+    @http.route('/campanhas', type='http', auth='public', website=True)
+    def campaigns_page(self, **kwargs):
+        return request.render('alltoppack_website.campaigns_page', {})
 
     @http.route('/sobre', type='http', auth='public', website=True)
     def about_page(self, **kwargs):

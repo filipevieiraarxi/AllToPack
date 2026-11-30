@@ -112,7 +112,6 @@
                                     <span class="atp-family-card__name">Caixas e Embalagens</span>
                                     <span class="atp-family-card__text">Da expedição à apresentação.</span>
                                 </span>
-                                <i class="fa fa-arrow-right atp-family-card__arrow"/>
                             </a>
                             <a t-attf-href="/shop/category/#{slug(atp_categ_bags) if atp_categ_bags else ''}" class="atp-family-card">
                                 <span class="atp-family-card__img">
@@ -122,7 +121,6 @@
                                     <span class="atp-family-card__name">Envelopes e Sacos</span>
                                     <span class="atp-family-card__text">Uma boa impressão, em cada entrega.</span>
                                 </span>
-                                <i class="fa fa-arrow-right atp-family-card__arrow"/>
                             </a>
                             <a href="/shop" class="atp-family-card">
                                 <span class="atp-family-card__img">
@@ -132,7 +130,6 @@
                                     <span class="atp-family-card__name">Fitas</span>
                                     <span class="atp-family-card__text">O detalhe que fecha bem.</span>
                                 </span>
-                                <i class="fa fa-arrow-right atp-family-card__arrow"/>
                             </a>
                             <a href="/shop" class="atp-family-card">
                                 <span class="atp-family-card__img">
@@ -142,7 +139,6 @@
                                     <span class="atp-family-card__name">Proteção e Enchimento</span>
                                     <span class="atp-family-card__text">Para chegar intacto.</span>
                                 </span>
-                                <i class="fa fa-arrow-right atp-family-card__arrow"/>
                             </a>
                         </div>
                     </div>

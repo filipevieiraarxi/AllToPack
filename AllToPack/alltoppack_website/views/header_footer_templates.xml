@@ -34,40 +34,15 @@
                 <nav class="atp-header navbar navbar-expand-lg">
                     <div class="container atp-header__inner">
 
-                        <button class="atp-header__burger d-lg-none" type="button"
-                                data-bs-toggle="offcanvas" data-bs-target="#atp_mobile_menu"
+                        <button class="atp-header__burger" type="button"
+                                data-bs-toggle="offcanvas" data-bs-target="#atp_mega_menu"
                                 aria-label="Menu">
                             <i class="fa fa-bars"/>
+                            <span class="atp-header__burger-label d-none d-md-inline">Menu</span>
                         </button>
 
                         <div class="atp-header__brand">
                             <t t-call="website.placeholder_header_brand"/>
-                        </div>
-
-                        <!-- Mega-menu "Descobrir" (desktop) -->
-                        <div class="atp-header__discover d-none d-lg-block">
-                            <div class="atp-discover dropdown">
-                                <button class="atp-discover__toggle dropdown-toggle" type="button"
-                                        data-bs-toggle="dropdown" aria-expanded="false">
-                                    Descobrir
-                                </button>
-                                <div class="dropdown-menu atp-discover__menu">
-                                    <a href="/shop" class="atp-discover__item">Todos os produtos</a>
-                                    <a href="/embalagens-personalizadas" class="atp-discover__item">
-                                        Embalagens personalizadas
-                                        <small>Proteja os seus produtos.</small>
-                                    </a>
-                                    <a href="/setores" class="atp-discover__item">
-                                        Soluções por setor
-                                        <small>Valorize a sua marca.</small>
-                                    </a>
-                                    <a href="/solucoes-ecologicas" class="atp-discover__item">
-                                        Soluções ecológicas
-                                        <small>Conheça a All2Pack.</small>
-                                    </a>
-                                    <a href="/grandes-contas" class="atp-discover__item">Grandes quantidades</a>
-                                </div>
-                            </div>
                         </div>
 
                         <!-- Pesquisa central -->
@@ -103,33 +78,56 @@
                 </nav>
             </header>
 
-            <!-- Offcanvas mobile -->
-            <div class="offcanvas offcanvas-start atp-mobile-menu" tabindex="-1" id="atp_mobile_menu">
-                <div class="offcanvas-header">
-                    <div class="atp-header__brand">
-                        <t t-call="website.placeholder_header_brand"/>
+            <!-- Painel "Menu" (substitui o antigo mega-menu "Descobrir" e o offcanvas mobile) -->
+            <div class="offcanvas atp-megamenu" tabindex="-1" id="atp_mega_menu">
+                <div class="offcanvas-header atp-megamenu__header">
+                    <div>
+                        <span class="atp-megamenu__eyebrow">Encontre a sua solução</span>
+                        <div class="atp-megamenu__tabs btn-group">
+                            <span class="btn atp-megamenu__tab active">Comprar embalagens</span>
+                            <a href="/embalagens-personalizadas" class="btn atp-megamenu__tab">
+                                Personalizar <i class="fa fa-external-link ms-1"/>
+                            </a>
+                        </div>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fechar"/>
                 </div>
-                <div class="offcanvas-body">
-                    <form action="/shop" method="get" class="atp-header__search atp-header__search--mobile">
-                        <i class="fa fa-search atp-header__search-icon"/>
-                        <input type="text" name="search" class="atp-header__search-input"
-                               placeholder="Que embalagem procura hoje?"/>
-                    </form>
-                    <ul class="atp-mobile-menu__list">
-                        <li><a href="/shop">Todos os produtos</a></li>
-                        <li><a href="/embalagens-personalizadas">Embalagens personalizadas</a></li>
-                        <li><a href="/setores">Soluções por setor</a></li>
-                        <li><a href="/solucoes-ecologicas">Soluções ecológicas</a></li>
-                        <li><a href="/grandes-contas">Grandes quantidades</a></li>
-                    </ul>
-                    <ul class="atp-mobile-menu__list atp-mobile-menu__list--secondary">
-                        <li><a href="/apoio">Contactos e apoio</a></li>
-                        <li><a href="/faq">Perguntas frequentes</a></li>
-                        <li><a href="/my/account">A minha conta</a></li>
-                        <li><a href="/seguir-encomenda">Seguir encomenda</a></li>
-                        <li><a href="/devolucoes">Devoluções e reembolsos</a></li>
+                <div class="offcanvas-body atp-megamenu__body">
+                    <div class="atp-megamenu__row">
+                        <div class="atp-megamenu__families">
+                            <span class="atp-megamenu__label">Escolha a sua família</span>
+                            <ul class="atp-megamenu__list">
+                                <t t-foreach="request.env['product.public.category'].sudo().search([('parent_id', '=', False)], order='sequence, name')" t-as="mm_cat">
+                                    <li>
+                                        <a t-attf-href="/produtos/#{request.env['ir.http']._slug(mm_cat)}">
+                                            <span class="atp-megamenu__list-num" t-esc="'%02d' % (mm_cat_index + 1)"/>
+                                            <span t-esc="mm_cat.name"/>
+                                            <i class="fa fa-chevron-right"/>
+                                        </a>
+                                    </li>
+                                </t>
+                            </ul>
+                            <a href="/shop" class="atp-megamenu__all">Ver todos os produtos <i class="fa fa-external-link"/></a>
+                        </div>
+                        <div class="atp-megamenu__promo">
+                            <div class="atp-megamenu__promo-card">
+                                <img src="/alltoppack_website/static/src/img/home/hero.jpg" alt="" loading="lazy"/>
+                                <div class="atp-megamenu__promo-body">
+                                    <span class="atp-megamenu__promo-eyebrow">À medida do seu negócio</span>
+                                    <h3>Boas ideias. Bem embaladas.</h3>
+                                    <p>Descubra a embalagem certa para a sua próxima ideia.</p>
+                                    <a href="/shop" class="btn atp-megamenu__promo-btn">Explorar produtos <i class="fa fa-external-link"/></a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="atp-megamenu__footer">
+                    <ul class="atp-megamenu__secondary">
+                        <li><a href="/setores">Soluções por setor <i class="fa fa-external-link"/></a></li>
+                        <li><a href="/solucoes-ecologicas">Soluções ecológicas <i class="fa fa-external-link"/></a></li>
+                        <li><a href="/grandes-contas">Grandes quantidades <i class="fa fa-external-link"/></a></li>
+                        <li><a href="/apoio">Fale connosco <i class="fa fa-external-link"/></a></li>
                     </ul>
                 </div>
             </div>
@@ -178,7 +176,7 @@
                         <span class="o_footer_copyright_name">
                             © <span t-field="res_company.name">All2Pack</span>
                         </span>
-                        <a href="/terms">Termos e condições</a>
+                        <a href="/termos-e-condicoes">Termos e condições</a>
                         <a href="/privacy">Privacidade</a>
                         <a href="/privacy">Cookies</a>
                     </div>
@@ -191,6 +189,97 @@
     <template id="atp_cookies_bar" inherit_id="website.cookies_bar" name="AllToPack — Cookies Bar">
         <xpath expr="//div[@id='website_cookies_bar']" position="attributes">
             <attribute name="class" add="atp-cookies-bar" separator=" "/>
+        </xpath>
+    </template>
+
+    <!-- ============================================================
+         Login / signup / reset password — tradução PT + tema All2Pack.
+         Não toca na estrutura (partilhada com ecrãs de admin/BD): só
+         adiciona classe para o CSS e traduz os labels visíveis.
+         ============================================================ -->
+    <!-- Com o módulo "website" instalado, website.login_layout (priority=20)
+         já substitui a raiz de web.login_layout por website.layout (o nosso
+         header/footer global) envolvendo um simples
+         div.oe_website_login_container — por isso o estilo do cartão de
+         login aplica-se aqui, não no template web.login_layout "puro". -->
+    <template id="atp_login_layout" inherit_id="website.login_layout" name="AllToPack — Login Layout">
+        <xpath expr="//div[hasclass('oe_website_login_container')]" position="attributes">
+            <attribute name="class" add="atp-auth-card" separator=" "/>
+        </xpath>
+    </template>
+
+    <template id="atp_login" inherit_id="web.login" name="AllToPack — Login">
+        <xpath expr="//label[@for='login']" position="replace">
+            <label for="login" class="form-label d-flex justify-content-between">Email</label>
+        </xpath>
+        <xpath expr="//label[@for='password']" position="replace">
+            <label for="password" class="form-label d-flex justify-content-between">Palavra-passe</label>
+        </xpath>
+        <xpath expr="//input[@id='login']" position="attributes">
+            <attribute name="placeholder">nome@empresa.pt</attribute>
+        </xpath>
+        <xpath expr="//input[@id='password']" position="attributes">
+            <attribute name="placeholder">Introduza palavra-passe</attribute>
+        </xpath>
+        <xpath expr="//button[@type='submit']" position="replace">
+            <button type="submit" class="btn btn-primary">Entrar</button>
+        </xpath>
+    </template>
+
+    <template id="atp_auth_signup_login" inherit_id="auth_signup.login" name="AllToPack — Sign up/Reset links">
+        <xpath expr="//a[@t-if='signup_enabled']" position="replace">
+            <a t-if="signup_enabled" class="btn btn-link btn-sm" t-attf-href="/web/signup?{{ keep_query() }}">Ainda não tem conta?</a>
+        </xpath>
+        <xpath expr="//a[@t-if='reset_password_enabled']" position="replace">
+            <a t-if="reset_password_enabled" class="btn btn-link btn-sm" tabindex="1" t-attf-href="/web/reset_password?{{ keep_query() }}">Recuperar acesso</a>
+        </xpath>
+    </template>
+
+    <template id="atp_auth_signup_fields" inherit_id="auth_signup.fields" name="AllToPack — Signup fields PT">
+        <xpath expr="//label[@for='login']" position="replace">
+            <label for="login">Email</label>
+        </xpath>
+        <xpath expr="//label[@for='name']" position="replace">
+            <label for="name">Nome</label>
+        </xpath>
+        <xpath expr="//input[@id='name']" position="attributes">
+            <attribute name="placeholder">O seu nome</attribute>
+        </xpath>
+        <xpath expr="//input[@id='login']" position="attributes">
+            <attribute name="placeholder">nome@empresa.pt</attribute>
+        </xpath>
+        <xpath expr="//label[@for='password']" position="replace">
+            <label for="password">Palavra-passe</label>
+        </xpath>
+        <xpath expr="//label[@for='confirm_password']" position="replace">
+            <label for="confirm_password">Confirmar palavra-passe</label>
+        </xpath>
+    </template>
+
+    <template id="atp_auth_signup" inherit_id="auth_signup.signup" name="AllToPack — Signup PT">
+        <xpath expr="//button[@type='submit']" position="replace">
+            <button type="submit" class="btn btn-primary"> Criar conta</button>
+        </xpath>
+        <xpath expr="//a[contains(@t-attf-href,'/web/login')]" position="replace">
+            <a t-attf-href="/web/login?{{ keep_query() }}" class="btn btn-link btn-sm" role="button">Já tem conta?</a>
+        </xpath>
+    </template>
+
+    <template id="atp_reset_password" inherit_id="auth_signup.reset_password" name="AllToPack — Reset Password PT">
+        <xpath expr="//a[@href='/web/login'][@role='button'][1]" position="replace">
+            <a href="/web/login" class="btn btn-link btn-sm float-start" role="button">Voltar ao login</a>
+        </xpath>
+        <xpath expr="//div[hasclass('field-login')]/label[@for='login']" position="replace">
+            <label for="login" class="col-form-label">Email</label>
+        </xpath>
+        <xpath expr="//button[@type='submit']" position="replace">
+            <button type="submit" class="btn btn-primary">Recuperar acesso</button>
+        </xpath>
+        <xpath expr="//a[@t-if='not token']" position="replace">
+            <a t-if="not token" t-attf-href="/web/login?{{ keep_query() }}">Voltar ao login</a>
+        </xpath>
+        <xpath expr="//a[@t-if='invalid_token']" position="replace">
+            <a t-if="invalid_token" href="/web/login">Voltar ao login</a>
         </xpath>
     </template>
 

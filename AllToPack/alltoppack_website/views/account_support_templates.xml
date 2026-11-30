@@ -199,8 +199,13 @@
         <t t-call="website.layout">
             <div id="wrap" class="atp-packaging-page">
                 <section class="atp-pkg-hero">
-                    <div class="container text-center">
-                        <h1 class="atp-pkg-hero__title">Cada setor, a sua solução.</h1>
+                    <div class="container">
+                        <ol class="breadcrumb atp-pkg-breadcrumb">
+                            <li class="breadcrumb-item"><a href="/">Início</a></li>
+                            <li class="breadcrumb-item active">Soluções por setor</li>
+                        </ol>
+                        <p class="atp-section-eyebrow">À medida do seu negócio</p>
+                        <h1 class="atp-pkg-hero__title">Um mundo de soluções. À medida do seu negócio.</h1>
                     </div>
                 </section>
                 <section class="atp-pkg-grid-section">
@@ -208,9 +213,14 @@
                         <div class="row g-4">
                             <t t-foreach="sectors" t-as="sector">
                                 <div class="col-md-4">
-                                    <a t-attf-href="/setores/#{sector['slug']}" class="atp-sector-card">
-                                        <h3 class="atp-sector-card__title" t-esc="sector['name']"/>
-                                        <p class="atp-sector-card__text" t-esc="sector['tagline']"/>
+                                    <a t-attf-href="/setores/#{sector['slug']}"
+                                       class="atp-sector-card"
+                                       t-attf-style="#{'background-image:url(%s);' % sector['image'] if sector.get('image') else ''}">
+                                        <span t-if="not sector.get('image')" class="atp-sector-card__fallback-bg"/>
+                                        <span class="atp-sector-card__badge">
+                                            <h3 class="atp-sector-card__title" t-esc="sector['name']"/>
+                                            <p class="atp-sector-card__text" t-esc="sector['tagline']"/>
+                                        </span>
                                     </a>
                                 </div>
                             </t>
@@ -228,10 +238,12 @@
         <t t-call="website.layout">
             <div id="wrap" class="atp-packaging-page">
                 <section class="atp-pkg-hero">
-                    <div class="container text-center">
-                        <a href="/setores" class="atp-pkg-back">
-                            <i class="fa fa-arrow-left"/> Voltar
-                        </a>
+                    <div class="container">
+                        <ol class="breadcrumb atp-pkg-breadcrumb">
+                            <li class="breadcrumb-item"><a href="/">Início</a></li>
+                            <li class="breadcrumb-item"><a href="/setores">Soluções por setor</a></li>
+                            <li class="breadcrumb-item active" t-esc="sector['name']"/>
+                        </ol>
                         <h1 class="atp-pkg-hero__title" t-esc="sector['name']"/>
                         <p class="atp-pkg-hero__subtitle" t-esc="sector['tagline']"/>
                     </div>
@@ -254,12 +266,23 @@
     <template id="custom_packaging_page" name="AllToPack — Embalagens Personalizadas">
         <t t-call="website.layout">
             <div id="wrap" class="atp-packaging-page">
-                <section class="atp-pkg-hero">
-                    <div class="container text-center">
-                        <h1 class="atp-pkg-hero__title">A sua marca. A sua embalagem.</h1>
-                        <p class="atp-pkg-hero__subtitle">
-                            Escolha o formato e transforme cada envio numa experiência com identidade.
-                        </p>
+                <section class="atp-personalize py-5">
+                    <div class="container">
+                        <div class="atp-personalize__box row g-0 align-items-stretch">
+                            <div class="col-lg-6 atp-personalize__text">
+                                <span class="atp-personalize__eyebrow">Da sua ideia à primeira impressão</span>
+                                <h1 class="atp-personalize__title">A sua marca. A sua embalagem.</h1>
+                                <p class="atp-personalize__subtitle">
+                                    Escolha o formato e transforme cada envio numa experiência com identidade.
+                                </p>
+                                <a t-attf-href="/shop/category/#{request.env['ir.http']._slug(request.env['product.public.category'].sudo().search([('name', '=', 'Caixas e Embalagens'), ('parent_id', '=', False)], limit=1))}"
+                                   class="btn atp-btn-light mt-3">Criar a minha caixa</a>
+                            </div>
+                            <div class="col-lg-6 d-none d-lg-block atp-personalize__imgwrap">
+                                <img src="/alltoppack_website/static/src/img/home/personalize.jpg"
+                                     class="atp-personalize__img" alt="Embalagem personalizada" loading="lazy"/>
+                            </div>
+                        </div>
                     </div>
                 </section>
                 <section class="atp-steps-section py-5">
@@ -310,10 +333,15 @@
                     </div>
                 </section>
                 <section class="atp-cta py-5">
-                    <div class="container text-center">
-                        <h2 class="atp-cta__title">A embalagem certa começa numa conversa.</h2>
-                        <p class="atp-cta__text mb-4">Conte-nos o que precisa. Nós ajudamos a encontrar a solução.</p>
-                        <a href="/apoio" class="btn atp-btn-primary">Falar com um especialista</a>
+                    <div class="container">
+                        <div class="atp-cta__box d-flex align-items-center justify-content-between flex-wrap gap-3">
+                            <div>
+                                <h2 class="atp-cta__title">A embalagem certa começa numa conversa.</h2>
+                                <p class="atp-cta__text mb-0">
+                                    Conte-nos o que precisa. Nós ajudamos a encontrar a solução.
+                                </p>
+                            </div>
+                        </div>
                     </div>
                 </section>
             </div>
@@ -411,20 +439,109 @@
         <t t-call="website.layout">
             <div id="wrap" class="atp-packaging-page">
                 <section class="atp-pkg-hero">
-                    <div class="container text-center">
-                        <h1 class="atp-pkg-hero__title">Política de Privacidade</h1>
+                    <div class="container">
+                        <ol class="breadcrumb atp-pkg-breadcrumb">
+                            <li class="breadcrumb-item"><a href="/">Início</a></li>
+                            <li class="breadcrumb-item active">Privacidade e preferências</li>
+                        </ol>
+                        <h1 class="atp-pkg-hero__title">Privacidade e preferências</h1>
+                        <p class="atp-pkg-hero__subtitle">Saiba como esta experiência utiliza os dados introduzidos.</p>
                     </div>
                 </section>
                 <section class="atp-pkg-grid-section">
                     <div class="container" style="max-width: 720px;">
-                        <p>
-                            A All2Pack respeita a sua privacidade e trata os seus dados pessoais
-                            de acordo com o Regulamento Geral de Proteção de Dados (RGPD).
+                        <h3 class="atp-sector-card__title">Dados guardados no navegador</h3>
+                        <p class="atp-sector-description">
+                            O carrinho, as preferências e os dados da experiência de encomenda são
+                            guardados no armazenamento local deste navegador. Não são enviados a um
+                            serviço de pagamentos, ERP ou plataforma de email nesta versão.
                         </p>
-                        <p>
-                            Para questões sobre os seus dados pessoais, contacte-nos através da
-                            <a href="/apoio">página de apoio</a>.
+                        <h3 class="atp-sector-card__title mt-4">Os seus controlos</h3>
+                        <p class="atp-sector-description">
+                            Pode alterar a escolha de cookies através do rodapé. Pode também limpar
+                            os dados locais desta experiência.
                         </p>
+                        <h3 class="atp-sector-card__title mt-4">Finalidade</h3>
+                        <p class="atp-sector-description">
+                            Os dados permitem manter o percurso de compra entre páginas. Evite
+                            introduzir informação sensível ou dados de cartão.
+                        </p>
+                    </div>
+                </section>
+            </div>
+        </t>
+    </template>
+
+    <!-- ============================================================
+         /termos-e-condicoes
+         ============================================================ -->
+    <template id="terms_page" name="AllToPack — Termos e Condições">
+        <t t-call="website.layout">
+            <div id="wrap" class="atp-packaging-page">
+                <section class="atp-pkg-hero">
+                    <div class="container">
+                        <ol class="breadcrumb atp-pkg-breadcrumb">
+                            <li class="breadcrumb-item"><a href="/">Início</a></li>
+                            <li class="breadcrumb-item active">Termos e condições</li>
+                        </ol>
+                        <h1 class="atp-pkg-hero__title">Termos e condições</h1>
+                        <p class="atp-pkg-hero__subtitle">Informação sobre a utilização da loja e o processo de encomenda.</p>
+                    </div>
+                </section>
+                <section class="atp-pkg-grid-section">
+                    <div class="container" style="max-width: 720px;">
+                        <h3 class="atp-sector-card__title">Seleção e encomenda</h3>
+                        <p class="atp-sector-description">
+                            Antes de confirmar, reveja os artigos, medidas, quantidades,
+                            personalizações e dados de entrega. Os valores são apresentados em
+                            euros, com IVA discriminado no resumo.
+                        </p>
+                        <h3 class="atp-sector-card__title mt-4">Personalização</h3>
+                        <p class="atp-sector-description">
+                            Os ficheiros e conteúdos enviados devem ser adequados à utilização
+                            pretendida. As medidas, os materiais e a arte final devem ser revistos
+                            antes da produção.
+                        </p>
+                        <h3 class="atp-sector-card__title mt-4">Informação e apoio</h3>
+                        <p class="atp-sector-description">
+                            Para esclarecer condições comerciais, pagamentos, entrega ou requisitos
+                            específicos, utilize o <a href="/apoio">formulário de apoio</a>.
+                        </p>
+                    </div>
+                </section>
+            </div>
+        </t>
+    </template>
+
+    <!-- ============================================================
+         /campanhas
+         ============================================================ -->
+    <template id="campaigns_page" name="AllToPack — Campanhas">
+        <t t-call="website.layout">
+            <div id="wrap" class="atp-packaging-page">
+                <section class="atp-pkg-hero">
+                    <div class="container">
+                        <ol class="breadcrumb atp-pkg-breadcrumb">
+                            <li class="breadcrumb-item"><a href="/">Início</a></li>
+                            <li class="breadcrumb-item active">Campanhas</li>
+                        </ol>
+                        <h1 class="atp-pkg-hero__title">Uma boa primeira impressão.</h1>
+                        <p class="atp-pkg-hero__subtitle">Conheça as oportunidades para a sua próxima encomenda.</p>
+                    </div>
+                </section>
+                <section class="atp-pkg-grid-section">
+                    <div class="container" style="max-width: 720px;">
+                        <div class="atp-promo-card">
+                            <h2 class="atp-promo-card__title">10% na primeira encomenda.</h2>
+                            <p class="atp-promo-card__text">
+                                Use o código ALL2PACK no carrinho. O desconto é aplicado ao valor
+                                dos artigos, antes de IVA e entrega.
+                            </p>
+                            <div class="atp-promo-code">Código ALL2PACK</div>
+                        </div>
+                        <div class="text-center mt-4">
+                            <a href="/shop" class="btn atp-btn-primary">Explorar produtos</a>
+                        </div>
                     </div>
                 </section>
             </div>
