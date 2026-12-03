@@ -3,17 +3,114 @@
 
     <template id="product_page" inherit_id="website_sale.product" name="AllToPack Product Page">
 
-        <!-- Breadcrumb acima do conteúdo principal -->
-        <xpath expr="//div[@id='wrap']" position="inside">
+        <!-- Substitui a linha nativa (breadcrumb + pesquisa inline + pricelist) pelo
+             nosso breadcrumb: Início / <categoria pai> / <subcategoria>. A pesquisa
+             inline nativa é removida por completo — o header global do módulo já
+             tem a sua própria barra de pesquisa, duplicá-la aqui é ruído. -->
+        <xpath expr="//section[@id='product_detail']/div[hasclass('row')][1]" position="replace">
             <div class="atp-breadcrumb py-2">
-                <div class="container">
-                    <ol class="breadcrumb mb-0">
-                        <li class="breadcrumb-item"><a href="/">Início</a></li>
-                        <li class="breadcrumb-item"><a href="/shop">Produtos</a></li>
-                        <li class="breadcrumb-item active" t-esc="product.name"/>
-                    </ol>
+                <ol class="breadcrumb mb-0">
+                    <li class="breadcrumb-item"><a href="/">Início</a></li>
+                    <t t-if="category">
+                        <t t-foreach="category.parents_and_self" t-as="bc_cat">
+                            <li t-if="bc_cat == category" class="breadcrumb-item active" t-esc="bc_cat.name"/>
+                            <li t-else="" class="breadcrumb-item">
+                                <a t-att-href="keep('/shop/category/%s' % slug(bc_cat), category=0, attribute_value=0, tags=0)" t-esc="bc_cat.name"/>
+                            </li>
+                        </t>
+                    </t>
+                    <li t-else="" class="breadcrumb-item active" t-esc="product.name"/>
+                </ol>
+            </div>
+        </xpath>
+
+        <!-- REF. + FEFCO — acima do título -->
+        <xpath expr="//h1[@itemprop='name']" position="before">
+            <p class="atp-product-ref" t-if="product.default_code or product.box_type">
+                <t t-if="product.default_code">REF. <span t-esc="product.default_code"/></t>
+                <t t-if="product.default_code and product.box_type"> · </t>
+                <t t-if="product.box_type and product.box_type != 'GENERIC'">
+                    FEFCO <span t-esc="product.box_type.replace('FEFCO_', '')"/>
+                </t>
+            </p>
+        </xpath>
+
+        <!-- Descrição comercial curta — por baixo do título -->
+        <xpath expr="//h1[@itemprop='name']" position="after">
+            <p class="atp-product-tagline" t-if="product.description_sale" t-esc="product.description_sale"/>
+        </xpath>
+
+        <!-- Badge "Disponível" — logo após a descrição, antes do formulário de compra -->
+        <xpath expr="//form[@action='/shop/cart/update']" position="before">
+            <span t-attf-class="atp-availability-badge #{'atp-availability-badge--out' if not product._is_add_to_cart_possible() else ''} mb-3">
+                <t t-if="product._is_add_to_cart_possible()">Disponível</t>
+                <t t-else="">Indisponível</t>
+            </span>
+        </xpath>
+
+        <!-- Botão "Adicionar ao carrinho" — aplica o estilo da marca (nativo vem só com
+             btn btn-primary do tema Odoo, sem nenhuma classe atp-*), texto em PT e
+             seta do Figma, em vez do "Add to cart" + ícone de carrinho nativos -->
+        <xpath expr="//a[@id='add_to_cart']" position="replace">
+            <a data-animation-selector=".o_wsale_product_images" role="button" id="add_to_cart"
+               class="btn atp-btn-primary js_check_product a-submit flex-grow-1" href="#">
+                Adicionar ao carrinho <i class="fa fa-arrow-right ms-2"/>
+            </a>
+        </xpath>
+
+        <!-- Dimensões (mockup visual com pills — variantes reais a implementar depois) + material/cor -->
+        <xpath expr="//t[@t-call='website_sale.product_price']" position="before">
+            <div class="atp-product-dims" t-if="product.box_l and product.box_w and product.box_h">
+                <p class="atp-product-dims__label">Medidas interiores (C × L × A), em mm</p>
+                <div class="atp-product-dims__pills">
+                    <span class="atp-product-dims__pill atp-product-dims__pill--active">
+                        <t t-esc="'%d' % product.box_l"/> × <t t-esc="'%d' % product.box_w"/> × <t t-esc="'%d' % product.box_h"/>
+                    </span>
+                    <span class="atp-product-dims__pill">
+                        <t t-esc="'%d' % (product.box_l * 1.5)"/> × <t t-esc="'%d' % (product.box_w * 1.5)"/> × <t t-esc="'%d' % (product.box_h * 1.25)"/>
+                    </span>
+                    <span class="atp-product-dims__pill">
+                        <t t-esc="'%d' % (product.box_l * 1.75)"/> × <t t-esc="'%d' % (product.box_w * 1.875)"/> × <t t-esc="'%d' % (product.box_h * 1.25)"/>
+                    </span>
                 </div>
             </div>
+        </xpath>
+
+        <!-- Tabela de preços por quantidade (mockup — pricelist real a implementar depois) —
+             fica ANTES do preço final, que por sua vez já está mesmo antes de o_wsale_cta_wrapper -->
+        <xpath expr="//t[@t-call='website_sale.product_price']" position="before">
+            <p class="atp-qty-pricing__label">Mais quantidade, melhor preço.</p>
+            <div class="atp-qty-pricing mb-3">
+                <div class="atp-qty-pricing__tier">
+                    <span class="atp-qty-pricing__qty">50+ unidades</span>
+                    <span class="atp-qty-pricing__price" t-esc="'%.2f €' % (product.list_price)"/>
+                </div>
+                <div class="atp-qty-pricing__tier">
+                    <span class="atp-qty-pricing__qty">100+ unidades</span>
+                    <span class="atp-qty-pricing__price" t-esc="'%.2f €' % (product.list_price * 0.9)"/>
+                </div>
+                <div class="atp-qty-pricing__tier">
+                    <span class="atp-qty-pricing__qty">500+ unidades</span>
+                    <span class="atp-qty-pricing__price" t-esc="'%.2f €' % (product.list_price * 0.8)"/>
+                </div>
+            </div>
+        </xpath>
+
+        <!-- Preço final + quantidade na mesma linha (preço à esquerda, quantidade à
+             direita), botão "Adicionar ao carrinho" full-width numa linha por baixo (Figma).
+             Cria o wrapper da linha logo antes do add_to_cart_wrap (que no DOM nativo já
+             vem depois do css_quantity) e move o t-call do preço nativo para dentro dele. -->
+        <xpath expr="//div[@id='o_wsale_cta_wrapper']" position="attributes">
+            <attribute name="class">d-flex flex-column align-items-stretch atp-cta-wrapper</attribute>
+        </xpath>
+        <xpath expr="//div[@id='o_wsale_cta_wrapper']/div[@id='add_to_cart_wrap']" position="before">
+            <div class="atp-price-qty-row" id="atp_price_qty_row"/>
+        </xpath>
+        <xpath expr="//div[@id='atp_price_qty_row']" position="inside">
+            <xpath expr="//t[@t-call='website_sale.product_price']" position="move"/>
+        </xpath>
+        <xpath expr="//div[@id='atp_price_qty_row']" position="inside">
+            <xpath expr="//div[contains(@t-attf-class, 'css_quantity')]" position="move"/>
         </xpath>
 
         <!-- Barra "Faltam X€ para portes grátis" — logo abaixo do botão Adicionar ao carrinho -->
@@ -29,6 +126,10 @@
                 </p>
                 <p class="atp-freeshipping-bar__sub mb-0">Portugal continental · valor sem IVA</p>
             </div>
+            <ul class="atp-trust-badges list-unstyled mb-0">
+                <li><i class="fa fa-check"/>Pagamento seguro</li>
+                <li><i class="fa fa-check"/>Portes grátis a partir de 200 €</li>
+            </ul>
         </xpath>
 
         <!-- "Esta embalagem pode ser a sua" — CTA para o configurador 3D -->
@@ -38,38 +139,102 @@
                     <h4 class="atp-dieline-cta__title">Esta embalagem pode ser a sua.</h4>
                     <p class="atp-dieline-cta__subtitle mb-0">Adicione a identidade da sua marca.</p>
                 </div>
-                <a t-att-href="'/dieline?product_id=%d' % product.id" class="btn atp-btn-primary">
+                <a t-att-href="'/personalizar?product_id=%d' % product.id" class="btn atp-btn-primary">
                     Personalizar
                 </a>
             </div>
         </xpath>
 
-        <!-- Blocos de info no fim da página -->
-        <xpath expr="//div[@id='wrap']" position="inside">
-            <div class="atp-product-extra container py-4">
-                <div class="row">
-                    <div class="col-md-4">
-                        <div class="atp-info-block p-3">
-                            <h5 class="atp-info-block__title"><i class="fa fa-truck me-2"/>Entrega</h5>
-                            <p class="atp-info-block__text mb-0">Entrega em 2 a 5 dias úteis. Portes grátis acima de 50€.</p>
-                        </div>
+        <!-- Remove bloco nativo de atributos simples ("Tipo de produto: ...", "Material: ...")
+             — o módulo já tem o seu próprio bloco de medidas/material/cor acima -->
+        <xpath expr="//div[@id='product_attributes_simple']" position="replace"/>
+
+        <!-- Tabs "Descrição e características" / "Perguntas frequentes" / "Guias e downloads" —
+             removidas daqui (ficariam dentro da coluna direita, estreitas) e recriadas a
+             seguir, fora da row de duas colunas, a toda a largura por baixo da imagem -->
+        <xpath expr="//t[@t-call='website_sale.product_accordion']" position="replace"/>
+
+        <xpath expr="//section[@id='product_detail']" position="after">
+            <div class="container">
+                <div class="atp-product-tabs my-4">
+                    <div class="atp-product-tabs__nav" role="tablist">
+                        <button type="button" class="atp-product-tabs__tab active" data-bs-toggle="tab" data-bs-target="#atp-tab-desc" role="tab">
+                            Descrição e características
+                        </button>
+                        <button type="button" class="atp-product-tabs__tab" data-bs-toggle="tab" data-bs-target="#atp-tab-faq" role="tab">
+                            Perguntas frequentes
+                        </button>
+                        <button type="button" class="atp-product-tabs__tab" data-bs-toggle="tab" data-bs-target="#atp-tab-guides" role="tab">
+                            Guias e downloads
+                        </button>
                     </div>
-                    <div class="col-md-4">
-                        <div class="atp-info-block p-3">
-                            <h5 class="atp-info-block__title"><i class="fa fa-undo me-2"/>Devoluções</h5>
-                            <p class="atp-info-block__text mb-0">30 dias para devolver, sem questões.</p>
+                    <div class="tab-content">
+                        <div class="tab-pane fade show active" id="atp-tab-desc" role="tabpanel">
+                            <p class="atp-product-tabs__specs">
+                                <t t-if="product.box_material">
+                                    Material · <span t-esc="dict(product._fields['box_material'].selection).get(product.box_material)"/>
+                                </t>
+                                <t t-if="product.box_color">
+                                    &#160;&#160;&#160;Cor · <span t-esc="dict(product._fields['box_color'].selection).get(product.box_color)"/>
+                                </t>
+                                <t t-if="product.box_type and product.box_type != 'GENERIC'">
+                                    &#160;&#160;&#160;Modelo FEFCO · <span t-esc="product.box_type.replace('FEFCO_', '')"/>
+                                </t>
+                            </p>
+                            <div class="atp-product-tabs__faqcard">
+                                <p class="atp-product-tabs__faqcard-q mb-1">As medidas indicadas são interiores?</p>
+                                <p class="atp-product-tabs__faqcard-a mb-0">Deixe uma margem para proteger o produto.</p>
+                            </div>
                         </div>
-                    </div>
-                    <div class="col-md-4">
-                        <div class="atp-info-block p-3">
-                            <h5 class="atp-info-block__title"><i class="fa fa-headphones me-2"/>Suporte</h5>
-                            <p class="atp-info-block__text mb-0">Dúvidas? Contacte a nossa equipa por email ou telefone.</p>
+                        <div class="tab-pane fade" id="atp-tab-faq" role="tabpanel">
+                            <p>Consulte as <a href="/faq">perguntas frequentes</a> sobre encomendas, entregas e devoluções.</p>
+                        </div>
+                        <div class="tab-pane fade" id="atp-tab-guides" role="tabpanel">
+                            <p>Consulte o <a href="/guia-medidas">guia de medidas</a> para escolher a embalagem certa.</p>
                         </div>
                     </div>
                 </div>
             </div>
         </xpath>
 
+        <!-- "Complete a sua embalagem" — produtos relacionados (mesma categoria, exclui o produto atual) -->
+        <xpath expr="//div[@id='wrap']" position="inside">
+            <div class="atp-related container py-4" t-if="category">
+                <t t-set="atp_related_products" t-value="request.env['product.template'].sudo().search([
+                    ('public_categ_ids', 'in', category.ids),
+                    ('id', '!=', product.id),
+                    ('is_published', '=', True),
+                ], limit=4)"/>
+                <t t-if="atp_related_products">
+                    <p class="atp-section-eyebrow">Tudo pronto para seguir viagem</p>
+                    <h3 class="atp-section-title mb-4">Complete a sua embalagem.</h3>
+                    <div class="row g-4">
+                        <t t-foreach="atp_related_products" t-as="rp">
+                            <div class="col-6 col-md-3">
+                                <a t-att-href="'/shop/%s' % slug(rp)" class="atp-related__card">
+                                    <span t-field="rp.image_512" t-options="{'widget': 'image'}" class="atp-related__card-img"/>
+                                    <span class="atp-related__card-name" t-esc="rp.name"/>
+                                    <span class="atp-related__card-price" t-esc="'%.2f €' % rp.list_price"/>
+                                </a>
+                            </div>
+                        </t>
+                    </div>
+                </t>
+            </div>
+        </xpath>
+
     </template>
+
+    <!-- Desativa os blocos nativos "Terms and Conditions / 30-day money-back guarantee /
+         Shipping" e os botões de partilha social na ficha de produto — não existem no
+         Figma. Desativar as views (em vez de remover o div #o_product_terms_and_share no
+         xpath acima) evita um erro de parsing: essas views nativas também inserem
+         conteúdo nesse div, e falhariam a localizá-lo se já tivesse sido removido. -->
+    <record id="website_sale.product_custom_text" model="ir.ui.view">
+        <field name="active">False</field>
+    </record>
+    <record id="website_sale.product_share_buttons" model="ir.ui.view">
+        <field name="active">False</field>
+    </record>
 
 </odoo>

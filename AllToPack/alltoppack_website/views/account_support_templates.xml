@@ -323,7 +323,7 @@
                                         <span t-field="product.image_512" t-options="{'widget': 'image'}"
                                               class="atp-mini-product-card__img"/>
                                         <span class="atp-mini-product-card__name" t-esc="product.name"/>
-                                        <a t-attf-href="/dieline?product_id=#{product.id}" class="btn atp-btn-primary btn-sm w-100 mt-1">
+                                        <a t-attf-href="/personalizar?product_id=#{product.id}" class="btn atp-btn-primary btn-sm w-100 mt-1">
                                             Personalizar
                                         </a>
                                     </div>

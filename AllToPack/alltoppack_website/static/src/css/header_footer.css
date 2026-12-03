@@ -423,6 +423,35 @@
     color: #fff;
     margin-bottom: var(--atp-space-4);
 }
+.atp-footer__brand {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: var(--atp-space-4);
+}
+.atp-footer__brand-name {
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: .02em;
+}
+.atp-footer__brand-sub {
+    font-size: .65rem;
+    font-weight: 700;
+    letter-spacing: .12em;
+    color: var(--atp-accent);
+}
+.atp-footer__cta {
+    display: inline-block;
+    color: #fff;
+    font-weight: 600;
+    font-size: .85rem;
+    text-decoration: none;
+    margin-top: var(--atp-space-2);
+}
+.atp-footer__cta:hover {
+    text-decoration: underline;
+    color: #fff;
+}
 .atp-footer__list {
     list-style: none;
     padding: 0;
@@ -497,6 +526,9 @@
 .atp-footer__bottom-inner a:hover {
     color: #fff;
     text-decoration: underline;
+}
+.atp-footer__bottom-right {
+    margin-left: auto;
 }
 
 /* Cookies bar */

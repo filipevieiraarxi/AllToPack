@@ -1,0 +1,274 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- Página "Vamos dar forma à sua marca" — layout Figma com toggle
+         Fotografia/Vista 3D e os steps Formato / Material e Impressão /
+         O seu Design / Quantidade. A "Vista 3D" reaproveita o mesmo motor
+         Three.js do configurador /dieline (mesmos ids/scripts), mas sem a
+         sua sidebar de opções — aqui os controlos são os steps à direita. -->
+    <template id="personalizar_page" name="Personalizar — All2Pack">
+        <t t-call="website.layout">
+            <t t-set="title">
+                <t t-if="product">Personalizar — <t t-esc="product.name"/> — AllToPack</t>
+                <t t-else="">Personalizar embalagem — AllToPack</t>
+            </t>
+            <t t-set="head">
+                <link rel="stylesheet" href="/alltoppack_website/static/src/css/dieline.css"/>
+                <link rel="stylesheet" href="/alltoppack_website/static/src/css/personalizar.css"/>
+            </t>
+
+            <div id="wrap" class="atp-pz-wrap">
+                <div class="container atp-pz-page">
+
+                    <h1 class="atp-pz-title">Vamos dar forma à sua marca.</h1>
+
+                    <div class="row g-4 atp-pz-body">
+
+                        <!-- ── MEDIA (esquerda): toggle Fotografia/Vista 3D ── -->
+                        <div class="col-lg-6">
+                            <div class="atp-pz-media">
+
+                                <div class="atp-pz-view-toggle" role="tablist">
+                                    <button type="button" id="pz-view-photo" class="atp-pz-view-btn active" data-atp-view="photo">
+                                        Fotografia
+                                    </button>
+                                    <button type="button" id="pz-view-3d" class="atp-pz-view-btn" data-atp-view="3d">
+                                        Vista 3D
+                                    </button>
+                                </div>
+
+                                <div class="atp-pz-frame">
+                                    <!-- Fotografia estática do produto -->
+                                    <div id="pz-photo-view" class="atp-pz-photo">
+                                        <t t-if="product">
+                                            <span t-field="product.image_1024" t-options="{'widget': 'image'}" class="atp-pz-photo-img"/>
+                                        </t>
+                                        <span class="atp-pz-photo-caption">
+                                            A sua marca
+                                        </span>
+                                    </div>
+
+                                    <!-- Vista 3D — só a janela do configurador /dieline,
+                                         sem a sidebar de opções própria dele. -->
+                                    <div id="pz-3d-view" class="atp-dl-media atp-pz-3d">
+                                        <div class="atp-dl-viewer" id="atp-dl-viewer">
+                                            <canvas id="canvas3d" class="atp-dl-canvas3d"/>
+                                            <div id="atp-2d-view" class="atp-dl-2dview" style="display:none">
+                                                <img id="atp-2d-img" alt="Dieline 2D"/>
+                                            </div>
+                                            <div id="atp-logo2d-view" class="atp-dl-logo2d-view" style="display:none">
+                                                <div class="atp-logo2d-toolbar">
+                                                    <button id="logo2d-side-back" class="atp-ctrl active" title="Exterior (frente física da caixa)">
+                                                        <i class="fa fa-square me-1"/>Exterior
+                                                    </button>
+                                                    <button id="logo2d-side-front" class="atp-ctrl" title="Interior da caixa">
+                                                        <i class="fa fa-square-o me-1"/>Interior
+                                                    </button>
+                                                    <span class="atp-ctrl-sep" style="margin:0 6px"/>
+                                                    <button id="logo2d-zoom-in" class="atp-ctrl" title="Zoom +"><i class="fa fa-search-plus"/></button>
+                                                    <button id="logo2d-zoom-out" class="atp-ctrl" title="Zoom −"><i class="fa fa-search-minus"/></button>
+                                                    <button id="logo2d-zoom-fit" class="atp-ctrl" title="Ajustar ao ecrã"><i class="fa fa-expand"/></button>
+                                                </div>
+                                                <div class="atp-logo2d-canvas-wrap" id="atp-logo2d-wrap">
+                                                    <canvas id="canvas2dlogo" class="atp-logo2d-canvas"/>
+                                                </div>
+                                                <span class="atp-dl-viewer-hint" id="logo2d-hint">
+                                                    arrastar logo · scroll para zoom · clique para selecionar
+                                                </span>
+                                            </div>
+                                            <span id="atp-viewer-hint" class="atp-dl-viewer-hint">
+                                                arrastar para rodar · scroll para zoom
+                                            </span>
+                                            <div class="atp-dl-floating-ctrl">
+                                                <button id="ctrl-rotate" class="atp-ctrl" title="Auto-rodar"><i class="fa fa-refresh"/></button>
+                                                <button id="ctrl-zoom-in" class="atp-ctrl" title="Zoom +"><i class="fa fa-plus"/></button>
+                                                <button id="ctrl-zoom-out" class="atp-ctrl" title="Zoom −"><i class="fa fa-minus"/></button>
+                                                <button id="ctrl-reset" class="atp-ctrl" title="Repor vista"><i class="fa fa-undo"/></button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Slider de animação (abrir/fechar a caixa) — só visível
+                                     na Vista 3D, por baixo da moldura. -->
+                                <div class="atp-dl-anim-row atp-pz-anim-row" id="pz-anim-row" style="display:none">
+                                    <button id="ctrl-anim" class="atp-ctrl"><i class="fa fa-play" id="ctrl-anim-icon"/></button>
+                                    <input type="range" id="animSlider" min="0" max="100" value="100" class="atp-dl-slider"/>
+                                    <span id="animPct" class="atp-dl-pct">100%</span>
+                                    <button id="ctrl-insert" class="atp-ctrl" style="display:none"><i class="fa fa-sign-in" id="ctrl-insert-icon"/></button>
+                                </div>
+
+                                <!-- Tabs 3D/2D/2D-Logo escondidas (ids mantidos para o JS do
+                                     engine), controladas implicitamente: começamos sempre em 3D -->
+                                <div class="atp-dl-tabs" style="display:none">
+                                    <button id="ctrl-3d" class="atp-dl-tab active">3D</button>
+                                    <button id="ctrl-2d" class="atp-dl-tab">2D</button>
+                                    <button id="ctrl-logo2d" class="atp-dl-tab">2D Logo</button>
+                                </div>
+
+                                <div class="atp-pz-frame-footer">
+                                    <span class="atp-pz-frame-caption">
+                                        Pré-visualização ilustrativa <t t-if="product"> · <t t-esc="product.name"/></t>
+                                    </span>
+                                    <button type="button" id="pz-rotate-btn" class="atp-pz-rotate-btn" style="display:none">
+                                        Rodar <i class="fa fa-refresh ms-1"/>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ── STEPS (direita) ── -->
+                        <div class="col-lg-6">
+                            <div class="atp-pz-steps">
+
+                                <!-- 01 — FORMATO -->
+                                <div class="atp-pz-step">
+                                    <p class="atp-pz-step__eyebrow">01 — Formato</p>
+                                    <h3 class="atp-pz-step__title" t-esc="product.name if product else 'Escolha a sua caixa'"/>
+                                    <p class="atp-pz-step__hint">Medidas interiores em milímetros.</p>
+
+                                    <div class="atp-pz-dim-grid">
+                                        <div class="atp-pz-dim-field">
+                                            <label>Comprimento</label>
+                                            <input type="number" id="iL" t-att-value="box_l" min="40" max="600"/>
+                                        </div>
+                                        <div class="atp-pz-dim-field">
+                                            <label>Largura</label>
+                                            <input type="number" id="iW" t-att-value="box_w" min="30" max="250"/>
+                                        </div>
+                                        <div class="atp-pz-dim-field">
+                                            <label>Altura</label>
+                                            <input type="number" id="iH" t-att-value="box_h" min="30" max="400"/>
+                                        </div>
+                                    </div>
+                                    <span id="dimError" class="atp-dim-error" style="display:none"/>
+                                    <button type="button" id="btnApply" class="atp-pz-btn-ghost">
+                                        <i class="fa fa-refresh me-1"/>Atualizar vista 3D
+                                    </button>
+                                </div>
+
+                                <!-- 02 — MATERIAL E IMPRESSÃO -->
+                                <div class="atp-pz-step">
+                                    <p class="atp-pz-step__eyebrow">02 — Material e impressão</p>
+                                    <h3 class="atp-pz-step__title">O toque certo para a sua marca.</h3>
+
+                                    <div class="atp-pz-pill-row">
+                                        <label class="atp-pz-pill">
+                                            <input type="radio" name="pz_color" value="kraft"
+                                                   t-att-checked="'checked' if (product and product.box_color != 'white') else None"/>
+                                            <span>Kraft</span>
+                                        </label>
+                                        <label class="atp-pz-pill">
+                                            <input type="radio" name="pz_color" value="white"
+                                                   t-att-checked="'checked' if (product and product.box_color == 'white') else None"/>
+                                            <span>Branco</span>
+                                        </label>
+                                    </div>
+
+                                    <div class="atp-pz-pill-row mt-2">
+                                        <label class="atp-pz-pill">
+                                            <input type="radio" name="pz_side" value="outer" id="pz-side-outer" checked="checked"/>
+                                            <span>Exterior</span>
+                                        </label>
+                                        <label class="atp-pz-pill">
+                                            <input type="radio" name="pz_side" value="both" id="pz-side-both"/>
+                                            <span>Interior e exterior</span>
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <!-- 03 — O SEU DESIGN -->
+                                <div class="atp-pz-step">
+                                    <p class="atp-pz-step__eyebrow">03 — O seu design</p>
+                                    <h3 class="atp-pz-step__title">Agora, a sua identidade.</h3>
+
+                                    <label for="fileArtwork" class="atp-pz-upload">
+                                        <i class="fa fa-arrow-up me-2"/>
+                                        <strong>Envie o seu design</strong>
+                                        <span class="atp-pz-upload__hint">PNG, JPG ou WebP · até 10 MB</span>
+                                    </label>
+                                    <input type="file" id="fileArtwork" accept="image/*" style="display:none"/>
+                                    <span id="artworkName" class="atp-pz-upload-name"/>
+
+                                    <p class="atp-pz-step__hint mt-3 mb-1">Ou experimente com o nome da sua marca</p>
+                                    <input type="text" id="pz-brand-text" class="atp-pz-text-input" placeholder="A sua marca"/>
+                                </div>
+
+                                <!-- 04 — QUANTIDADE -->
+                                <div class="atp-pz-step">
+                                    <p class="atp-pz-step__eyebrow">04 — Quantidade</p>
+                                    <h3 class="atp-pz-step__title">Pronto para ganhar escala?</h3>
+
+                                    <div class="atp-pz-pill-row" id="pz-qty-tiers">
+                                        <button type="button" class="atp-pz-pill atp-pz-pill--btn" data-qty="50">50 un.</button>
+                                        <button type="button" class="atp-pz-pill atp-pz-pill--btn atp-pz-pill--active" data-qty="100">100 un.</button>
+                                        <button type="button" class="atp-pz-pill atp-pz-pill--btn" data-qty="250">250 un.</button>
+                                        <button type="button" class="atp-pz-pill atp-pz-pill--btn" data-qty="500">500 un.</button>
+                                    </div>
+                                    <input type="hidden" id="acc-qty-input" value="100"/>
+
+                                    <div class="atp-pz-total-row">
+                                        <div>
+                                            <span class="atp-pz-total-label">Total sem IVA</span>
+                                            <div class="atp-pz-total-value" id="atp-order-total">—</div>
+                                        </div>
+                                        <div class="atp-pz-total-unit" id="atp-order-unit">
+                                            — / unidade<br/>IVA e entrega no carrinho
+                                        </div>
+                                    </div>
+
+                                    <t t-if="product and product_variant_id">
+                                        <form id="atp-cart-form" action="/shop/cart/update" method="post">
+                                            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                            <input type="hidden" name="product_id" t-att-value="product_variant_id"/>
+                                            <input type="hidden" name="add_qty" id="cart-qty-input" value="100"/>
+                                            <input type="hidden" name="dieline_config_id" id="cart-dieline-config-id" value=""/>
+                                            <button type="submit" id="atp-btn-addcart" class="atp-pz-btn-primary w-100">
+                                                Adicionar ao carrinho <i class="fa fa-arrow-right ms-2"/>
+                                            </button>
+                                        </form>
+                                    </t>
+                                    <t t-else="">
+                                        <a href="/contactus" class="atp-pz-btn-primary w-100 d-block text-center text-decoration-none">
+                                            Pedir orçamento
+                                        </a>
+                                    </t>
+                                    <p class="atp-pz-step__footnote">
+                                        A pré-visualização ajuda a explorar a ideia. O resultado de impressão depende da arte final e do material escolhido.
+                                    </p>
+                                </div>
+
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Config injectada pelo controller — mesmo contrato que /dieline -->
+            <script>
+                window.ATP_CONFIG = {
+                    type: '<t t-esc="box_type"/>',
+                    L: <t t-esc="box_l"/>,
+                    W: <t t-esc="box_w"/>,
+                    H: <t t-esc="box_h"/>,
+                    dielineSvgUrl: '<t t-esc="dieline_svg_url"/>',
+                    productId: <t t-esc="product.id if product else 0"/>,
+                    productVariantId: <t t-esc="product_variant_id"/>,
+                    productPrice: <t t-esc="product_price"/>,
+                    orderArtworkJson: <t t-out="order_artwork_json or '{}'"/>,
+                    readonlyMode: <t t-esc="'true' if readonly_mode else 'false'"/>
+                };
+            </script>
+
+            <t t-set="options" t-value="{'defer_scripts': False}"/>
+            <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"/>
+            <script src="/alltoppack_website/static/src/js/OrbitControls.js"/>
+            <script src="/alltoppack_website/static/src/js/dieline_parser.js?v=8.34"/>
+            <script src="/alltoppack_website/static/src/js/dieline_engine.js?v=142"/>
+            <script src="/alltoppack_website/static/src/js/dieline_logo2d.js?v=12"/>
+            <script src="/alltoppack_website/static/src/js/personalizar.js?v=4"/>
+
+        </t>
+    </template>
+
+</odoo>

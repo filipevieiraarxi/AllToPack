@@ -548,9 +548,8 @@ class PackagingController(http.Controller):
 
 class DielineController(http.Controller):
 
-    @http.route('/dieline', type='http', auth='public', website=True)
-    def dieline_page(self, product_id=None, **kwargs):
-        """Página do configurador 3D.
+    def _dieline_values(self, product_id):
+        """Contexto partilhado pelas páginas /dieline e /personalizar.
 
         O SVG-dieline é SEMPRE o attachment do produto (box_dieline_svg).
         box_type (FEFCO code) é passado ao engine para que o TemplateMapper
@@ -583,7 +582,20 @@ class DielineController(http.Controller):
                 values['product_price'] = product.list_price
                 if product.box_dieline_svg:
                     values['dieline_svg_url'] = '/dieline/svg/%d' % product.id
-        return request.render('alltoppack_website.dieline_page', values)
+        return values
+
+    @http.route('/dieline', type='http', auth='public', website=True)
+    def dieline_page(self, product_id=None, **kwargs):
+        """Página do configurador 3D (completo, com sidebar de opções)."""
+        return request.render('alltoppack_website.dieline_page', self._dieline_values(product_id))
+
+    @http.route('/personalizar', type='http', auth='public', website=True)
+    def personalizar_page(self, product_id=None, **kwargs):
+        """Página "Vamos dar forma à sua marca" — layout do Figma com os steps
+        Formato / Material e Impressão / O seu Design / Quantidade, e a
+        "Vista 3D" a mostrar apenas a janela do configurador (sem a sidebar
+        de opções da página /dieline)."""
+        return request.render('alltoppack_website.personalizar_page', self._dieline_values(product_id))
 
     @http.route('/dieline/svg/<int:product_id>', type='http', auth='public', website=True)
     def dieline_svg(self, product_id, **kwargs):

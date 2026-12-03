@@ -1,41 +1,111 @@
 /* ================================================================
-   AllToPack — dieline.css  (full-screen layout)
+   AllToPack — dieline.css  (layout tipo página de produto: moldura
+   pequena + tabs à esquerda, sidebar de opções à direita — a página
+   tem altura natural e scroll normal do browser, não full-screen)
    ================================================================ */
 
-/* ── PAGE WRAPPER — reset agressivo dos estilos Odoo ──────────── */
+/* ── PAGE WRAPPER ──────────────────────────────────────────────── */
 .atp-dieline-wrap,
 #wrap.atp-dieline-wrap {
     padding: 0 !important;
     margin: 0 !important;
-    min-height: 0 !important;
-    overflow: hidden !important;
 }
 
-/* Altura definida via JS em fitPageHeight() */
 .atp-dl-page {
     display: flex;
     flex-direction: column;
-    overflow: hidden;
     background: #fff;
 }
 
-/* ── BODY: viewer + sidebar ─────────────────────────────────────── */
+/* ── BODY: media + sidebar ─────────────────────────────────────── */
 .atp-dl-body {
     display: flex;
-    flex: 1;
-    overflow: hidden;
+    align-items: flex-start;
 }
 
-/* ── VIEWER (left, fills remaining space) ──────────────────────── */
+/* ── MEDIA (left): moldura pequena (estilo imagem de produto) + tabs
+   3D/2D/2D-Logo por baixo, tal como uma galeria de produto normal. ──── */
+.atp-dl-media {
+    flex-shrink: 0;
+    width: 460px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 24px;
+    overflow-y: auto;
+}
+
 .atp-dl-viewer {
     position: relative;
-    flex: 1;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    flex-shrink: 0;
     overflow: hidden;
     /* fundo neutro suave (slate-50) para o canvas contido respirar */
     background: #f1f5f9;
+    border-radius: 12px;
     display: flex;
     align-items: center;
     justify-content: center;
+}
+
+/* Tabs 3D / 2D / 2D Logo — thumbnails por baixo da moldura */
+.atp-dl-tabs {
+    flex-shrink: 0;
+    display: flex;
+    gap: 8px;
+}
+.atp-dl-tab {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 8px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #fff;
+    color: #475569;
+    cursor: pointer;
+    transition: background .15s, color .15s, border-color .15s;
+    white-space: nowrap;
+}
+.atp-dl-tab:hover {
+    background: #f1f5f9;
+    border-color: #94a3b8;
+}
+.atp-dl-tab.active {
+    background: #1d4ed8;
+    color: #fff;
+    border-color: #1d4ed8;
+}
+
+/* Controlos flutuantes (rotação/zoom/reset) sobre a moldura, canto inferior direito */
+.atp-dl-floating-ctrl {
+    position: absolute;
+    bottom: 10px;
+    right: 10px;
+    display: flex;
+    gap: 4px;
+    z-index: 5;
+}
+.atp-dl-floating-ctrl .atp-ctrl {
+    padding: 6px 9px;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, .12);
+}
+
+/* Linha de animação (play + slider) por baixo dos tabs */
+.atp-dl-anim-row {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.atp-dl-anim-row .atp-dl-slider {
+    flex: 1;
+    width: auto;
 }
 
 /* Canvas: Three.js controla width/height via setSize. Centrado no viewer
@@ -617,26 +687,8 @@
     color: #94a3b8;
 }
 
-/* ── CONTROL BAR (bottom) ────────────────────────────────────────── */
-.atp-dl-controls {
-    flex-shrink: 0;
-    height: 52px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    border-top: 1px solid #e2e8f0;
-    background: #fff;
-    padding: 0 16px;
-    z-index: 20;
-}
-
-.atp-ctrl-group {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-}
-
+/* ── CONTROLS (atp-ctrl: usados nos botões flutuantes da moldura e na
+   toolbar do 2D Logo) ───────────────────────────────────────────── */
 .atp-ctrl-sep {
     width: 1px;
     height: 28px;
@@ -690,6 +742,7 @@
 }
 @media (max-width: 640px) {
     .atp-dl-body { flex-direction: column; }
+    .atp-dl-media { width: 100%; padding: 16px; }
     .atp-dl-sidebar {
         width: 100%;
         min-width: 0;

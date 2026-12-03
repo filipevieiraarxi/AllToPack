@@ -415,25 +415,6 @@ body {
     color: var(--atp-text-muted);
 }
 
-/* ── PRODUCT EXTRA (info blocks) ───────────────────────────────── */
-.atp-product-extra {
-    border-top: 1px solid var(--atp-border);
-}
-.atp-info-block {
-    background: var(--atp-bg-light);
-    border-radius: var(--atp-radius);
-    height: 100%;
-}
-.atp-info-block__title {
-    font-size: 1rem;
-    font-weight: 700;
-    color: var(--atp-text);
-    margin-bottom: .5rem;
-}
-.atp-info-block__text {
-    color: var(--atp-text-muted);
-    font-size: .9rem;
-}
 
 /* ── PRICE LABEL ───────────────────────────────────────────────── */
 .atp-price-label {
@@ -449,6 +430,252 @@ body {
 .atp-freeshipping-bar__sub {
     font-size: .75rem;
     color: var(--atp-text-muted);
+}
+
+/* ── PRODUTO: ref/FEFCO, badge disponibilidade, dimensões, preço/qtd ── */
+.atp-product-ref {
+    color: var(--atp-primary);
+    font-size: .8rem;
+    font-weight: 700;
+    letter-spacing: .02em;
+    margin-bottom: .25rem;
+}
+
+.atp-availability-badge {
+    display: inline-block;
+    padding: .35rem .9rem;
+    border-radius: var(--atp-radius-pill);
+    background: #e7f3ec;
+    color: var(--atp-success);
+    font-size: .8rem;
+    font-weight: 700;
+}
+.atp-availability-badge--out {
+    background: #f6e6e6;
+    color: var(--atp-error);
+}
+
+.atp-product-dims__label {
+    font-size: .85rem;
+    font-weight: 700;
+    color: var(--atp-text);
+    margin-bottom: .5rem;
+}
+.atp-product-dims__pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--atp-space-3);
+    margin-bottom: 1.25rem;
+}
+.atp-product-dims__pill {
+    display: inline-block;
+    padding: .5rem 1.1rem;
+    border-radius: var(--atp-radius-pill);
+    border: 1px solid var(--atp-border);
+    font-size: .9rem;
+    font-weight: 600;
+    color: var(--atp-text);
+    background: #fff;
+    cursor: pointer;
+    transition: border-color .15s ease, color .15s ease, background-color .15s ease;
+}
+.atp-product-dims__pill--active {
+    background: var(--atp-soft);
+    border-color: var(--atp-primary);
+    color: var(--atp-primary);
+}
+
+.atp-qty-pricing__label {
+    font-size: .85rem;
+    font-weight: 700;
+    color: var(--atp-text);
+    margin-bottom: .5rem;
+}
+.atp-qty-pricing {
+    display: flex;
+    gap: var(--atp-space-3);
+    flex-wrap: wrap;
+}
+.atp-qty-pricing__tier {
+    flex: 1 1 140px;
+    padding: .75rem 1rem;
+    background: var(--atp-bg-light);
+    border-radius: var(--atp-radius);
+}
+.atp-qty-pricing__qty {
+    display: block;
+    font-size: .85rem;
+    font-weight: 700;
+    color: var(--atp-text);
+}
+.atp-qty-pricing__price {
+    display: block;
+    font-size: .85rem;
+    color: var(--atp-text-muted);
+}
+
+/* ── PREÇO + QUANTIDADE (mesma linha) / BOTÃO (linha própria, estilo Figma) ─── */
+/* preço à esquerda, quantidade à direita; botão "Adicionar ao carrinho" full-width por baixo */
+.atp-cta-wrapper {
+    gap: var(--atp-space-3);
+}
+.atp-price-qty-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--atp-space-3);
+    width: 100%;
+}
+.atp-price-qty-row .product_price {
+    margin: 0 !important;
+}
+.atp-cta-wrapper #add_to_cart_wrap {
+    margin: 0 !important;
+    width: 100%;
+}
+.atp-cta-wrapper #add_to_cart_wrap .atp-btn-primary {
+    width: 100%;
+    border-radius: var(--atp-radius-pill);
+    padding: .875rem 1.5rem;
+}
+.css_quantity.input-group {
+    border: 1px solid var(--atp-border);
+    border-radius: var(--atp-radius-pill);
+    overflow: hidden;
+    width: auto;
+    flex-wrap: nowrap;
+    margin: 0 !important;
+    flex-shrink: 0;
+}
+.css_quantity .btn.btn-link {
+    color: var(--atp-text);
+    padding: .5rem .9rem;
+    text-decoration: none;
+    border-radius: 0;
+}
+.css_quantity .btn.btn-link:hover {
+    background: var(--atp-bg-light);
+    color: var(--atp-primary);
+}
+.css_quantity .quantity {
+    width: 3.5rem;
+    border: none;
+    border-left: 1px solid var(--atp-border);
+    border-right: 1px solid var(--atp-border);
+    font-weight: 700;
+    color: var(--atp-text);
+    box-shadow: none;
+}
+.css_quantity .quantity:focus {
+    box-shadow: none;
+}
+
+/* ── BADGES DE CONFIANÇA (pagamento seguro / portes grátis) ──── */
+.atp-trust-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.25rem;
+    margin-top: .75rem;
+}
+.atp-trust-badges li {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    font-size: .85rem;
+    font-weight: 600;
+    color: var(--atp-text-muted);
+}
+.atp-trust-badges .fa-check {
+    color: var(--atp-success);
+}
+
+.atp-product-tagline {
+    color: var(--atp-text-muted);
+    font-size: .95rem;
+    margin-bottom: var(--atp-space-3);
+}
+.atp-product-matcolor {
+    font-weight: 700;
+    color: var(--atp-text);
+    margin: .5rem 0 1rem;
+}
+
+/* ── TABS "Descrição e características" / FAQ / Guias ───────── */
+.atp-product-tabs {
+    text-align: left;
+}
+.atp-product-tabs__nav {
+    display: flex;
+    justify-content: flex-start;
+    gap: var(--atp-space-5);
+    border-bottom: 1px solid var(--atp-border);
+    margin-bottom: var(--atp-space-4);
+}
+.atp-product-tabs__tab {
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    padding: .75rem 0;
+    font-weight: 600;
+    color: var(--atp-text-muted);
+    cursor: pointer;
+    text-align: left;
+}
+.atp-product-tabs .tab-content,
+.atp-product-tabs .tab-pane {
+    text-align: left;
+}
+.atp-product-tabs__tab.active {
+    color: var(--atp-text);
+    border-bottom-color: var(--atp-primary);
+}
+.atp-product-tabs__specs {
+    color: var(--atp-text-muted);
+    margin-bottom: var(--atp-space-4);
+}
+.atp-product-tabs__specs span {
+    color: var(--atp-text);
+    font-weight: 600;
+}
+.atp-product-tabs__faqcard {
+    background: var(--atp-bg-light);
+    border-radius: var(--atp-radius);
+    padding: var(--atp-space-4);
+}
+.atp-product-tabs__faqcard-q {
+    font-weight: 700;
+    color: var(--atp-text);
+}
+.atp-product-tabs__faqcard-a {
+    color: var(--atp-text-muted);
+}
+
+/* ── RELACIONADOS ("Complete a sua embalagem") ───────────────── */
+.atp-related__card {
+    display: flex;
+    flex-direction: column;
+    text-decoration: none;
+    color: var(--atp-text);
+}
+.atp-related__card:hover {
+    color: var(--atp-text);
+    text-decoration: none;
+}
+.atp-related__card-img {
+    display: block;
+    aspect-ratio: 4 / 3;
+    border-radius: var(--atp-radius);
+    object-fit: cover;
+    background: var(--atp-bg-light);
+    margin-bottom: var(--atp-space-2);
+}
+.atp-related__card-name {
+    font-weight: 600;
+    font-size: .9rem;
+}
+.atp-related__card-price {
+    font-weight: 700;
+    color: var(--atp-primary);
 }
 
 /* ── DIELINE CTA ("Esta embalagem pode ser a sua") ───────────── */
@@ -1305,4 +1532,16 @@ body {
 }
 .atp-auth-card .btn-link {
     color: var(--atp-primary);
+}
+
+/* ── PÁGINA DE PRODUTO: imagem não deve ficar fixa (sticky) no scroll ── */
+#product_detail #o-carousel-product {
+    position: static !important;
+}
+
+/* Esconde atributos de produto do tipo checkbox ("Características: Personalizável,
+   Reciclável", etc.) na ficha de produto — não existem no Figma. Não altera os dados
+   do produto, só a apresentação. */
+#product_detail li.variant_attribute[data-attribute_display_type="multi"] {
+    display: none !important;
 }

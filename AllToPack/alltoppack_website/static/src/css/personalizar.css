@@ -1,0 +1,369 @@
+/* ================================================================
+   AllToPack — personalizar.css
+   Página "Vamos dar forma à sua marca" (/personalizar) — layout
+   Figma: toggle Fotografia/Vista 3D à esquerda, steps 01-04 à direita.
+   ================================================================ */
+
+.atp-pz-wrap,
+#wrap.atp-pz-wrap {
+    background: #fff;
+}
+
+.atp-pz-page {
+    padding: var(--atp-space-8) 0 var(--atp-space-16);
+}
+
+.atp-pz-title {
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--atp-text);
+    margin-bottom: var(--atp-space-8);
+}
+
+/* ── MEDIA (esquerda) ─────────────────────────────────────────── */
+.atp-pz-media {
+    display: flex;
+    flex-direction: column;
+    gap: var(--atp-space-3);
+}
+
+.atp-pz-view-toggle {
+    display: inline-flex;
+    gap: 4px;
+    background: var(--atp-bg-light);
+    border-radius: var(--atp-radius-pill);
+    padding: 4px;
+    align-self: flex-start;
+}
+.atp-pz-view-btn {
+    border: none;
+    background: transparent;
+    padding: .5rem 1.1rem;
+    border-radius: var(--atp-radius-pill);
+    font-size: .85rem;
+    font-weight: 600;
+    color: var(--atp-text-muted);
+    cursor: pointer;
+    transition: background-color .15s ease, color .15s ease;
+}
+.atp-pz-view-btn.active {
+    background: var(--atp-primary);
+    color: #fff;
+}
+
+.atp-pz-frame {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    border-radius: var(--atp-radius-lg);
+    overflow: hidden;
+    background: var(--atp-bg-light);
+}
+
+/* Fotografia e Vista 3D sobrepostas (ambas sempre no DOM com dimensões
+   reais, para o Three.js nunca inicializar com um viewer 0×0) — a vista
+   inativa fica invisível mas mede-se na mesma. */
+.atp-pz-photo,
+.atp-pz-3d {
+    position: absolute;
+    inset: 0;
+}
+.atp-pz-photo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--atp-space-8);
+    visibility: visible;
+    opacity: 1;
+    z-index: 2;
+    transition: opacity .15s ease;
+}
+.atp-pz-photo-img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+.atp-pz-photo-caption {
+    position: absolute;
+    bottom: 38%;
+    left: 50%;
+    transform: translateX(-50%) rotate(-8deg);
+    font-family: cursive;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--atp-text);
+    pointer-events: none;
+}
+
+.atp-pz-frame .atp-pz-3d.atp-dl-media {
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    gap: 0;
+    overflow: visible;
+    visibility: hidden;
+    opacity: 0;
+    z-index: 1;
+    transition: opacity .15s ease;
+}
+.atp-pz-3d .atp-dl-viewer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+    aspect-ratio: auto;
+}
+
+/* Estado activo: trocado via JS (classe, não display:none) */
+.atp-pz-frame.atp-pz-frame--3d .atp-pz-photo {
+    visibility: hidden;
+    opacity: 0;
+    z-index: 1;
+}
+.atp-pz-frame.atp-pz-frame--3d .atp-pz-3d {
+    visibility: visible;
+    opacity: 1;
+    z-index: 2;
+}
+
+.atp-pz-anim-row {
+    padding: var(--atp-space-2) 0;
+}
+
+.atp-pz-frame-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--atp-space-3);
+}
+.atp-pz-frame-caption {
+    font-size: .8rem;
+    color: var(--atp-text-muted);
+}
+.atp-pz-rotate-btn {
+    border: 1px solid var(--atp-border);
+    background: #fff;
+    border-radius: var(--atp-radius-pill);
+    padding: .35rem .9rem;
+    font-size: .8rem;
+    font-weight: 600;
+    color: var(--atp-text);
+    cursor: pointer;
+}
+.atp-pz-rotate-btn:hover {
+    background: var(--atp-bg-light);
+}
+
+/* ── STEPS (direita) ──────────────────────────────────────────── */
+.atp-pz-steps {
+    display: flex;
+    flex-direction: column;
+}
+.atp-pz-step {
+    padding: var(--atp-space-5) 0;
+    border-bottom: 1px solid var(--atp-border);
+}
+.atp-pz-step:first-child {
+    padding-top: 0;
+}
+.atp-pz-step:last-child {
+    border-bottom: none;
+}
+.atp-pz-step__eyebrow {
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--atp-primary);
+    margin-bottom: .4rem;
+}
+.atp-pz-step__title {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--atp-text);
+    margin-bottom: .3rem;
+}
+.atp-pz-step__hint {
+    font-size: .85rem;
+    color: var(--atp-text-muted);
+    margin-bottom: var(--atp-space-3);
+}
+.atp-pz-step__footnote {
+    font-size: .78rem;
+    color: var(--atp-text-muted);
+    margin: var(--atp-space-3) 0 0;
+}
+
+/* Dimension inputs */
+.atp-pz-dim-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--atp-space-3);
+}
+.atp-pz-dim-field label {
+    display: block;
+    font-size: .8rem;
+    font-weight: 600;
+    color: var(--atp-text);
+    margin-bottom: .3rem;
+}
+.atp-pz-dim-field input {
+    width: 100%;
+    border: 1px solid var(--atp-border);
+    border-radius: var(--atp-radius);
+    padding: .55rem .75rem;
+    font-size: .95rem;
+    color: var(--atp-text);
+}
+.atp-pz-dim-field input:focus {
+    outline: none;
+    border-color: var(--atp-primary);
+    box-shadow: 0 0 0 .2rem rgba(28, 76, 150, .12);
+}
+
+/* Pills (material / side / quantity) */
+.atp-pz-pill-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--atp-space-2);
+}
+.atp-pz-pill {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: .5rem 1.1rem;
+    border-radius: var(--atp-radius-pill);
+    border: 1px solid var(--atp-border);
+    font-size: .88rem;
+    font-weight: 600;
+    color: var(--atp-text);
+    background: #fff;
+    cursor: pointer;
+    transition: border-color .15s ease, color .15s ease, background-color .15s ease;
+}
+.atp-pz-pill input[type="radio"] {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+.atp-pz-pill:has(input:checked) {
+    background: var(--atp-soft);
+    border-color: var(--atp-primary);
+    color: var(--atp-primary);
+}
+.atp-pz-pill--btn.atp-pz-pill--active {
+    background: var(--atp-soft);
+    border-color: var(--atp-primary);
+    color: var(--atp-primary);
+}
+
+/* Upload */
+.atp-pz-upload {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .2rem;
+    border: 1.5px dashed var(--atp-border);
+    border-radius: var(--atp-radius-lg);
+    padding: var(--atp-space-6);
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .15s ease, background-color .15s ease;
+    font-size: .9rem;
+    color: var(--atp-text);
+}
+.atp-pz-upload:hover {
+    border-color: var(--atp-primary);
+    background: var(--atp-bg-light);
+}
+.atp-pz-upload__hint {
+    font-size: .78rem;
+    color: var(--atp-text-muted);
+    font-weight: 400;
+}
+.atp-pz-upload-name {
+    display: block;
+    font-size: .8rem;
+    color: var(--atp-text-muted);
+    margin-top: .4rem;
+}
+.atp-pz-text-input {
+    width: 100%;
+    border: 1px solid var(--atp-border);
+    border-radius: var(--atp-radius);
+    padding: .6rem .9rem;
+    font-size: .9rem;
+}
+.atp-pz-text-input:focus {
+    outline: none;
+    border-color: var(--atp-primary);
+    box-shadow: 0 0 0 .2rem rgba(28, 76, 150, .12);
+}
+
+/* Total / add to cart */
+.atp-pz-total-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--atp-space-3);
+    margin: var(--atp-space-4) 0;
+}
+.atp-pz-total-label {
+    display: block;
+    font-size: .8rem;
+    color: var(--atp-text-muted);
+    margin-bottom: .2rem;
+}
+.atp-pz-total-value {
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: var(--atp-text);
+    line-height: 1;
+}
+.atp-pz-total-unit {
+    font-size: .78rem;
+    color: var(--atp-text-muted);
+    text-align: right;
+    line-height: 1.4;
+}
+
+.atp-pz-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--atp-primary);
+    color: #fff;
+    border: none;
+    border-radius: var(--atp-radius-pill);
+    padding: .875rem 1.5rem;
+    font-weight: 600;
+    font-size: .95rem;
+    transition: background-color .2s ease, transform .1s ease;
+}
+.atp-pz-btn-primary:hover {
+    background-color: var(--atp-primary-dark);
+    color: #fff;
+    transform: translateY(-1px);
+}
+.atp-pz-btn-ghost {
+    border: 1px solid var(--atp-border);
+    background: #fff;
+    border-radius: var(--atp-radius-pill);
+    padding: .5rem 1.1rem;
+    font-size: .85rem;
+    font-weight: 600;
+    color: var(--atp-text);
+    cursor: pointer;
+    margin-top: var(--atp-space-3);
+}
+.atp-pz-btn-ghost:hover {
+    background: var(--atp-bg-light);
+}
+
+@media (max-width: 991px) {
+    .atp-pz-title {
+        font-size: 1.5rem;
+    }
+}

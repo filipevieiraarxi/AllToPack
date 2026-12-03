@@ -139,6 +139,17 @@
                 <div class="container atp-footer__top">
                     <div class="row g-4">
                         <div class="col-6 col-lg-3">
+                            <div class="atp-footer__brand">
+                                <span class="atp-footer__brand-name">ALL2PACK</span>
+                                <span class="atp-footer__brand-sub">ONLINE STORE</span>
+                            </div>
+                            <p class="atp-footer__text mb-1">Proteja os seus produtos.</p>
+                            <p class="atp-footer__text">Valorize a sua marca.</p>
+                            <a href="/sobre" class="atp-footer__cta">
+                                Conheça a All2Pack <i class="fa fa-arrow-right ms-1"/>
+                            </a>
+                        </div>
+                        <div class="col-6 col-lg-3">
                             <h4 class="atp-footer__title">Descobrir</h4>
                             <ul class="atp-footer__list">
                                 <li><a href="/shop">Todos os produtos</a></li>
@@ -158,7 +169,7 @@
                                 <li><a href="/devolucoes">Devoluções e reembolsos</a></li>
                             </ul>
                         </div>
-                        <div class="col-lg-6">
+                        <div class="col-6 col-lg-3">
                             <h4 class="atp-footer__title">Boas ideias, bem embaladas.</h4>
                             <p class="atp-footer__text">Novidades e inspiração para o seu negócio.</p>
                             <form action="/newsletter/subscribe" method="post" class="atp-footer__newsletter">
@@ -174,11 +185,12 @@
                 <div class="atp-footer__bottom o_footer_copyright o_colored_level o_cc">
                     <div class="container atp-footer__bottom-inner">
                         <span class="o_footer_copyright_name">
-                            © <span t-field="res_company.name">All2Pack</span>
+                            © <t t-esc="datetime.datetime.now().year"/> <span t-field="res_company.name">All2Pack</span>
                         </span>
                         <a href="/termos-e-condicoes">Termos e condições</a>
                         <a href="/privacy">Privacidade</a>
                         <a href="/privacy">Cookies</a>
+                        <a href="/sobre" class="atp-footer__bottom-right">Design system <i class="fa fa-arrow-right ms-1"/></a>
                     </div>
                 </div>
             </footer>

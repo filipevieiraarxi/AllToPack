@@ -14,48 +14,91 @@
             <div id="wrap" class="atp-dieline-wrap">
                 <div class="atp-dl-page">
 
-                    <!-- ── BODY: viewer (esquerda) + sidebar cards (direita) ── -->
+                    <!-- ── BODY: media (esquerda, moldura pequena + tabs) + sidebar cards (direita) ── -->
                     <div class="atp-dl-body">
 
-                        <!-- VIEWER -->
-                        <div class="atp-dl-viewer" id="atp-dl-viewer">
-                            <!-- 3D canvas -->
-                            <canvas id="canvas3d" class="atp-dl-canvas3d"/>
-                            <!-- 2D dieline SVG (hidden by default) -->
-                            <div id="atp-2d-view" class="atp-dl-2dview" style="display:none">
-                                <img id="atp-2d-img" alt="Dieline 2D"/>
-                            </div>
-                            <!-- 2D Logo compositor -->
-                            <div id="atp-logo2d-view" class="atp-dl-logo2d-view" style="display:none">
-                                <div class="atp-logo2d-toolbar">
-                                    <button id="logo2d-side-back" class="atp-ctrl active" title="Exterior (frente física da caixa)">
-                                        <i class="fa fa-square me-1"/>Exterior
-                                    </button>
-                                    <button id="logo2d-side-front" class="atp-ctrl" title="Interior da caixa">
-                                        <i class="fa fa-square-o me-1"/>Interior
-                                    </button>
-                                    <span class="atp-ctrl-sep" style="margin:0 6px"/>
-                                    <button id="logo2d-zoom-in"  class="atp-ctrl" title="Zoom +"><i class="fa fa-search-plus"/></button>
-                                    <button id="logo2d-zoom-out" class="atp-ctrl" title="Zoom −"><i class="fa fa-search-minus"/></button>
-                                    <button id="logo2d-zoom-fit" class="atp-ctrl" title="Ajustar ao ecrã"><i class="fa fa-expand"/></button>
+                        <!-- MEDIA: moldura pequena (estilo galeria de produto) + tabs 3D/2D por baixo -->
+                        <div class="atp-dl-media">
+                            <div class="atp-dl-viewer" id="atp-dl-viewer">
+                                <!-- 3D canvas -->
+                                <canvas id="canvas3d" class="atp-dl-canvas3d"/>
+                                <!-- 2D dieline SVG (hidden by default) -->
+                                <div id="atp-2d-view" class="atp-dl-2dview" style="display:none">
+                                    <img id="atp-2d-img" alt="Dieline 2D"/>
                                 </div>
-                                <div class="atp-logo2d-canvas-wrap" id="atp-logo2d-wrap">
-                                    <canvas id="canvas2dlogo" class="atp-logo2d-canvas"/>
+                                <!-- 2D Logo compositor -->
+                                <div id="atp-logo2d-view" class="atp-dl-logo2d-view" style="display:none">
+                                    <div class="atp-logo2d-toolbar">
+                                        <button id="logo2d-side-back" class="atp-ctrl active" title="Exterior (frente física da caixa)">
+                                            <i class="fa fa-square me-1"/>Exterior
+                                        </button>
+                                        <button id="logo2d-side-front" class="atp-ctrl" title="Interior da caixa">
+                                            <i class="fa fa-square-o me-1"/>Interior
+                                        </button>
+                                        <span class="atp-ctrl-sep" style="margin:0 6px"/>
+                                        <button id="logo2d-zoom-in"  class="atp-ctrl" title="Zoom +"><i class="fa fa-search-plus"/></button>
+                                        <button id="logo2d-zoom-out" class="atp-ctrl" title="Zoom −"><i class="fa fa-search-minus"/></button>
+                                        <button id="logo2d-zoom-fit" class="atp-ctrl" title="Ajustar ao ecrã"><i class="fa fa-expand"/></button>
+                                    </div>
+                                    <div class="atp-logo2d-canvas-wrap" id="atp-logo2d-wrap">
+                                        <canvas id="canvas2dlogo" class="atp-logo2d-canvas"/>
+                                    </div>
+                                    <span class="atp-dl-viewer-hint" id="logo2d-hint">
+                                        arrastar logo · scroll para zoom · clique para selecionar
+                                    </span>
                                 </div>
-                                <span class="atp-dl-viewer-hint" id="logo2d-hint">
-                                    arrastar logo · scroll para zoom · clique para selecionar
+                                <!-- Hint flutuante -->
+                                <span id="atp-viewer-hint" class="atp-dl-viewer-hint">
+                                    arrastar para rodar · scroll para zoom
                                 </span>
+                                <!-- Nome do produto -->
+                                <t t-if="product">
+                                    <span class="atp-dl-viewer-title">
+                                        <t t-esc="product.name"/>
+                                    </span>
+                                </t>
+
+                                <!-- Controlos flutuantes (rotação/zoom/reset) sobre a moldura -->
+                                <div class="atp-dl-floating-ctrl">
+                                    <button id="ctrl-rotate" class="atp-ctrl" title="Auto-rodar">
+                                        <i class="fa fa-refresh"/>
+                                    </button>
+                                    <button id="ctrl-zoom-in" class="atp-ctrl" title="Zoom +">
+                                        <i class="fa fa-plus"/>
+                                    </button>
+                                    <button id="ctrl-zoom-out" class="atp-ctrl" title="Zoom −">
+                                        <i class="fa fa-minus"/>
+                                    </button>
+                                    <button id="ctrl-reset" class="atp-ctrl" title="Repor vista">
+                                        <i class="fa fa-undo"/>
+                                    </button>
+                                </div>
                             </div>
-                            <!-- Hint flutuante -->
-                            <span id="atp-viewer-hint" class="atp-dl-viewer-hint">
-                                arrastar para rodar · scroll para zoom
-                            </span>
-                            <!-- Nome do produto -->
-                            <t t-if="product">
-                                <span class="atp-dl-viewer-title">
-                                    <t t-esc="product.name"/>
-                                </span>
-                            </t>
+
+                            <!-- Tabs 3D / 2D / 2D Logo — por baixo da moldura, como thumbnails -->
+                            <div class="atp-dl-tabs">
+                                <button id="ctrl-3d" class="atp-dl-tab active" title="Vista 3D">
+                                    <i class="fa fa-cube"/> 3D
+                                </button>
+                                <button id="ctrl-2d" class="atp-dl-tab" title="Vista 2D — Dieline">
+                                    <i class="fa fa-th"/> 2D
+                                </button>
+                                <button id="ctrl-logo2d" class="atp-dl-tab" title="Posicionar logo no dieline">
+                                    <i class="fa fa-paint-brush"/> 2D Logo
+                                </button>
+                            </div>
+
+                            <!-- Animação: play/slider — por baixo dos tabs -->
+                            <div class="atp-dl-anim-row">
+                                <button id="ctrl-anim" class="atp-ctrl" title="Animar abertura/fecho">
+                                    <i class="fa fa-play" id="ctrl-anim-icon"/>
+                                </button>
+                                <input type="range" id="animSlider" min="0" max="100" value="100" class="atp-dl-slider" title="Posição da animação"/>
+                                <span id="animPct" class="atp-dl-pct">100%</span>
+                                <button id="ctrl-insert" class="atp-ctrl" title="Inserir base no lid" style="display:none">
+                                    <i class="fa fa-sign-in" id="ctrl-insert-icon"/>
+                                </button>
+                            </div>
                         </div>
 
                         <!-- RIGHT SIDEBAR — collapsible cards -->
@@ -353,54 +396,6 @@
                         </div><!-- /sidebar -->
                     </div><!-- /body -->
 
-                    <!-- ── CONTROL BAR (bottom center) ── -->
-                    <div class="atp-dl-controls">
-                        <!-- View toggle -->
-                        <div class="atp-ctrl-group">
-                            <button id="ctrl-3d" class="atp-ctrl active" title="Vista 3D">
-                                <i class="fa fa-cube"/> 3D
-                            </button>
-                            <button id="ctrl-2d" class="atp-ctrl" title="Vista 2D — Dieline">
-                                <i class="fa fa-th"/> 2D
-                            </button>
-                            <button id="ctrl-logo2d" class="atp-ctrl" title="Posicionar logo no dieline">
-                                <i class="fa fa-paint-brush"/> 2D Logo
-                            </button>
-                        </div>
-
-                        <div class="atp-ctrl-sep"/>
-
-                        <!-- Animation -->
-                        <div class="atp-ctrl-group">
-                            <button id="ctrl-anim" class="atp-ctrl" title="Animar abertura/fecho">
-                                <i class="fa fa-play" id="ctrl-anim-icon"/>
-                            </button>
-                            <input type="range" id="animSlider" min="0" max="100" value="0" class="atp-dl-slider" title="Posição da animação"/>
-                            <span id="animPct" class="atp-dl-pct">0%</span>
-                            <button id="ctrl-insert" class="atp-ctrl" title="Inserir base no lid" style="display:none">
-                                <i class="fa fa-sign-in" id="ctrl-insert-icon"/>
-                            </button>
-                        </div>
-
-                        <div class="atp-ctrl-sep"/>
-
-                        <!-- Rotation + Zoom + Reset -->
-                        <div class="atp-ctrl-group">
-                            <button id="ctrl-rotate" class="atp-ctrl" title="Auto-rodar">
-                                <i class="fa fa-refresh"/>
-                            </button>
-                            <button id="ctrl-zoom-in" class="atp-ctrl" title="Zoom +">
-                                <i class="fa fa-plus"/>
-                            </button>
-                            <button id="ctrl-zoom-out" class="atp-ctrl" title="Zoom −">
-                                <i class="fa fa-minus"/>
-                            </button>
-                            <button id="ctrl-reset" class="atp-ctrl" title="Repor vista">
-                                <i class="fa fa-undo"/>
-                            </button>
-                        </div>
-                    </div><!-- /controls -->
-
                 </div><!-- /page -->
             </div><!-- /wrap -->
 
@@ -425,7 +420,7 @@
             <script src="/alltoppack_website/static/src/js/OrbitControls.js"/>
             <!-- Parser e geradores devem ser carregados antes do engine -->
             <script src="/alltoppack_website/static/src/js/dieline_parser.js?v=8.34"/>
-            <script src="/alltoppack_website/static/src/js/dieline_engine.js?v=139"/>
+            <script src="/alltoppack_website/static/src/js/dieline_engine.js?v=142"/>
             <script src="/alltoppack_website/static/src/js/dieline_logo2d.js?v=12"/>
 
             <script>

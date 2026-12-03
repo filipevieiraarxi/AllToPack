@@ -17,11 +17,14 @@
     var animT = 0, animPlaying = false, animDir = 1, animRAF = null;
     var autoRotate = false, currentView = '3d';
 
-    /* ZOOM_MAX é dinâmico: recalculado a cada rebuild a partir do tamanho da
-       caixa (ver buildFromGeometry) e é SEMPRE igual ao enquadramento inicial
-       — o utilizador nunca pode fazer zoom-out além do zoom com que a caixa
-       aparece ao abrir. O default cobre o arranque antes do 1º rebuild. */
-    var ZOOM_MIN = 50, ZOOM_MAX = 8000, ZOOM_DEFAULT = 900;
+    /* TARGET_SCENE_SIZE: a geometria 3D é sempre normalizada (ver rebuild() e
+       boot()) para que a maior dimensão da caixa FECHADA mapeie para este
+       valor fixo — o tamanho visual da caixa no ecrã não muda ao editar
+       L/W/H (só os valores/cotas de texto mudam, geridos à parte no SVG 2D
+       gerado no backend). Por isso ZOOM_MIN/MAX deixam de precisar de ser
+       recalculados por rebuild: sceneSize é sempre ~TARGET_SCENE_SIZE. */
+    var TARGET_SCENE_SIZE = 260;
+    var ZOOM_MIN = TARGET_SCENE_SIZE * 0.9, ZOOM_MAX = TARGET_SCENE_SIZE * 2.2, ZOOM_DEFAULT = TARGET_SCENE_SIZE * 1.6;
 
     /* DOM */
     var c3     = document.getElementById('canvas3d');
@@ -188,11 +191,10 @@
         }); });
         flatSize = Math.max(fxMax-fxMin, fyMax-fyMin, 50);
         sceneSize = Math.max(baseL, baseW, maxH, 50);
-
-        /* ZOOM_MAX = exatamente o enquadramento inicial (ver cálculo de sph.r
-           no boot/reset, mesma fórmula e fator) — o utilizador nunca pode
-           afastar mais do que o zoom com que a caixa aparece ao abrir. */
-        ZOOM_MAX = (flatSize / 2) / Math.tan((45 / 2) * Math.PI / 180) * 1.15;
+        /* geo.unit já normaliza a maior dimensão para TARGET_SCENE_SIZE (ver
+           rebuild()/boot()), por isso sceneSize ronda sempre esse valor e
+           ZOOM_MIN/MAX (fixos, definidos no topo do ficheiro) já cobrem bem
+           o enquadramento — não há necessidade de recalcular ZOOM_MAX aqui. */
 
         /* Levantar a caixa: rodar boxGroup -90° em X → base no plano XY, paredes em Z/Y.
            Rx(-90°): local(x,y,z) → world(x+px, z+py, -y+pz) com pos=(px,py,pz).
@@ -998,20 +1000,18 @@
     }
 
     /* ── LAYOUT ─────────────────────────────────────────────────── */
-    function fitPageHeight() {
-        var nav = document.querySelector('.o_main_navbar, header.o_header_standard, header') || { offsetHeight: 56 };
-        var page = document.querySelector('.atp-dl-page');
-        if (page) page.style.height = (window.innerHeight - nav.offsetHeight) + 'px';
-    }
-    /* Fração da área disponível ocupada pelo canvas 3D. <1 deixa margem à volta
-       (look mais contido/profissional). 0.7 = canvas 30% menor. */
-    var VIEWER_SCALE = 0.7;
+    /* Fração da área do viewer ocupada pelo canvas 3D. <1 deixa margem à
+       volta (look mais contido/profissional). 0.9 = canvas 10% menor. */
+    var VIEWER_SCALE = 0.9;
     function getViewerSize() {
-        var ctrl    = document.querySelector('.atp-dl-controls');
-        var sidebar = document.querySelector('.atp-dl-sidebar');
-        var nav     = document.querySelector('.o_main_navbar, header.o_header_standard, header') || { offsetHeight: 56 };
-        var availW = window.innerWidth  - (sidebar ? sidebar.offsetWidth : 300);
-        var availH = window.innerHeight - nav.offsetHeight - (ctrl ? ctrl.offsetHeight : 52);
+        /* A moldura (#atp-dl-viewer) tem agora tamanho próprio fixo (CSS:
+           aspect-ratio 1/1 dentro de .atp-dl-media) — o canvas usa o
+           tamanho real renderizado da moldura, não o espaço restante da
+           janela (isso já não existe: a página deixou de ser full-bleed). */
+        var viewerEl = document.getElementById('atp-dl-viewer');
+        var rect = viewerEl ? viewerEl.getBoundingClientRect() : null;
+        var availW = rect ? rect.width  : 400;
+        var availH = rect ? rect.height : 400;
         return {
             w: Math.max(200, Math.round(availW * VIEWER_SCALE)),
             h: Math.max(200, Math.round(availH * VIEWER_SCALE)),
@@ -1043,7 +1043,6 @@
 
     /* ── INIT ───────────────────────────────────────────────────── */
     function initThree() {
-        fitPageHeight();
         scene = new THREE.Scene();
         scene.background = new THREE.Color(0x1e293b);
 
@@ -1243,7 +1242,7 @@
         updateFolds(animT);
     });
 
-    window.addEventListener('resize', function () { fitPageHeight(); resizeRenderer(); updateCam(); });
+    window.addEventListener('resize', function () { resizeRenderer(); updateCam(); });
 
 
     /* ── Texturas de logo no 3D ─────────────────────────────────────
@@ -1330,6 +1329,14 @@
         getGeo:     function () { return _activeGeo; },
         getMeshMap: function () { return meshMap; },
         setView:    setView,
+        /* Distância da câmera (raio esférico) — usado por páginas com
+           molduras de tamanho diferente da do /dieline para ajustar o
+           enquadramento sem alterar ZOOM_MIN/MAX globais. */
+        getZoom:    function () { return sph.r; },
+        /* Sem teto: páginas com moldura maior que a do /dieline podem
+           precisar de afastar bem mais que ZOOM_MAX (pensado só para a
+           moldura pequena). Só impede valores negativos/zero. */
+        setZoom:    function (r) { sph.r = Math.max(1, r); updateCam(); },
         applyLogoTexture: applyLogoTexture,
         clearLogoTexture: clearLogoTexture,
         setFold: function (t) { animT = t; updateFolds(t); },
@@ -1341,20 +1348,19 @@
             /* SVGs da BD estão em escala real (1 px = 1 mm, geo.unit=1).
                Referência original: maior dimensão do panel_0 em px (= mm).
                Se _cfg.L/W/H estiverem preenchidos usa-os; senão usa bbox do panel_0. */
-            var userMax = Math.max(L || 0, W || 0, H || 0);
-            if (userMax > 0) {
-                var origMax = Math.max(_cfg.L || 0, _cfg.W || 0, _cfg.H || 0);
-                if (origMax <= 0 && geo.nodes[0]) {
-                    var rbb = DielineParser._bbox(geo.nodes[0].points);
-                    origMax = Math.max(rbb.w, rbb.h);
-                }
-                if (origMax > 0) {
-                    geo.unit = origMax / userMax;
-                }
+            var origMax = Math.max(_cfg.L || 0, _cfg.W || 0, _cfg.H || 0);
+            if (origMax <= 0 && geo.nodes[0]) {
+                var rbb = DielineParser._bbox(geo.nodes[0].points);
+                origMax = Math.max(rbb.w, rbb.h);
             }
-            stopAnim(); animT = 0; animDir = 1; updateSlider(0);
+            if (origMax > 0) {
+                /* Tamanho visual fixo: a maior dimensão do panel_0 mapeia
+                   sempre para TARGET_SCENE_SIZE, independente de L/W/H — a
+                   caixa não cresce/encolhe no ecrã ao mudar as medidas. */
+                geo.unit = origMax / TARGET_SCENE_SIZE;
+            }
+            stopAnim(); animT = 1; animDir = 1; updateSlider(100);
             buildFromGeometry(geo);
-            /* não resetar sph.r — o utilizador vê a diferença de tamanho */
             updateCam();
             if (window.ATP_LOGO2D && window.ATP_LOGO2D.onGeoReady) {
                 window.ATP_LOGO2D.onGeoReady(geo, svgText);
@@ -1447,8 +1453,20 @@
                     if (iW) iW.value = Math.round(geo.meta.width);
                     if (iH) iH.value = Math.round(geo.meta.height);
                 }
+                /* Mesma normalização de tamanho visual fixo do rebuild(): a
+                   maior dimensão do panel_0 mapeia sempre para
+                   TARGET_SCENE_SIZE, independente das mm reais do produto. */
+                var bootMax = Math.max(_cfg.L || 0, _cfg.W || 0, _cfg.H || 0);
+                if (bootMax <= 0 && geo.nodes[0]) {
+                    var bootBbox = DielineParser._bbox(geo.nodes[0].points);
+                    bootMax = Math.max(bootBbox.w, bootBbox.h);
+                }
+                if (bootMax > 0) geo.unit = bootMax / TARGET_SCENE_SIZE;
+                /* Estado inicial: caixa MONTADA (fechada), não planificada.
+                   buildFromGeometry() já chama updateFolds(animT) internamente. */
+                animT = 1; updateSlider(100);
                 buildFromGeometry(geo);
-                sph.r = ZOOM_MAX;
+                sph.r = ZOOM_DEFAULT;
                 updateCam();
                 /* Notificar o Logo2D após o geo estar montado */
                 if (window.ATP_LOGO2D && window.ATP_LOGO2D.onGeoReady) {

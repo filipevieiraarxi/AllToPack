@@ -28,6 +28,22 @@ class ProductTemplate(models.Model):
     box_w = fields.Float('Largura (mm)', default=80.0)
     box_h = fields.Float('Altura (mm)', default=100.0)
 
+    box_material = fields.Selection(
+        selection=[
+            ('cardboard', 'Cartão'),
+            ('paper',     'Papel'),
+            ('plastic',   'Plástico'),
+        ],
+        string='Material',
+    )
+    box_color = fields.Selection(
+        selection=[
+            ('kraft', 'Kraft'),
+            ('white', 'Branco'),
+        ],
+        string='Cor',
+    )
+
     box_dieline_svg = fields.Binary(
         string='Dieline SVG',
         attachment=True,
