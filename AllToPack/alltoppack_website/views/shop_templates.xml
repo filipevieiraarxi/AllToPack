@@ -158,9 +158,9 @@
         <!-- Overlay SVG dentro da div.oe_product_image (position:absolute, cobre toda a área) -->
         <xpath expr="//div[hasclass('oe_product_image')]" position="inside">
             <t t-if="product.card_image_normal or product.card_image_hover or product.box_dieline_svg">
-                <a t-att-href="'/personalizar?product_id=%d' % product.id"
+                <a t-att-href="product.website_url"
                    class="atp-box-overlay"
-                   t-att-title="'Configurar ' + product.name">
+                   t-att-title="product.name">
                     <img t-if="product.card_image_normal"
                          class="atp-box-icon atp-box-icon--normal"
                          t-att-src="'/web/image/product.template/%d/card_image_normal' % product.id"
@@ -187,9 +187,9 @@
         <!-- Botão "Ver Dieline" na barra de botões do card -->
         <xpath expr="//div[hasclass('o_wsale_product_btn')]" position="inside">
             <t t-if="product.box_dieline_svg">
-                <a t-att-href="'/personalizar?product_id=%d' % product.id"
+                <a t-att-href="product.website_url"
                    class="atp-dieline-btn-small"
-                   t-att-title="'Dieline ' + product.name">
+                   t-att-title="'Ver ' + product.name">
                     <i class="fa fa-cut me-1"/>Ver Dieline
                 </a>
             </t>

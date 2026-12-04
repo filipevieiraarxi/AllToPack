@@ -61,11 +61,11 @@
     var sceneSize = 300;
     var sceneCenter = { x: 0, y: 0, z: 0 };
 
-    /* Tons de cartão kraft — leitura natural de embalagem, sóbria e profissional
-       (substitui o amarelo). base/parede/tampa com gradação subtil. */
-    var COL_BASE = 0xd9c4a3;
-    var COL_WALL = 0xe3d3b8;
-    var COL_LID  = 0xc2a878;
+    /* Tons de cinzento claro — leitura natural de embalagem, sóbria e profissional.
+       base/parede/tampa com gradação subtil. */
+    var COL_BASE = 0xd8dadd;
+    var COL_WALL = 0xe2e4e7;
+    var COL_LID  = 0xc9ccd0;
 
     /* Espessura do material (mm). Lida da metadata do SVG (`thickness`) se
        existir; senão usa este default. Dá volume "sólido" às paredes: cada
@@ -86,8 +86,8 @@
            sem deslocar a geometria de forma percetível — valores grandes
            faziam os lados parecer "afundados" ao rodar. */
         var o = order || 0;
-        matOpts.polygonOffsetFactor = 0;
-        matOpts.polygonOffsetUnits = -(o + 1) * 0.05;
+        matOpts.polygonOffsetFactor = -1;
+        matOpts.polygonOffsetUnits = -(o + 1) * 0.5;
         return matOpts;
     }
 
@@ -910,10 +910,10 @@
 
         function makeArrow(dx, dy, dz, hex, labelTxt) {
             var g = new THREE.Group();
-            var mat = new THREE.MeshBasicMaterial({ color: hex, depthTest: false, transparent: true, opacity: 0.85 });
+            var mat = new THREE.MeshBasicMaterial({ color: hex, depthTest: true, transparent: true, opacity: 0.85 });
 
             /* haste */
-            var rodGeo = new THREE.CylinderGeometry(axLen * 0.006, axLen * 0.006, axLen * 0.78, 8);
+            var rodGeo = new THREE.CylinderGeometry(axLen * 0.0022, axLen * 0.0022, axLen * 0.78, 8);
             var rod = new THREE.Mesh(rodGeo, mat);
             rod.renderOrder = 5;
             /* CylinderGeometry cresce em Y local — alinhar com a direcção */
@@ -922,31 +922,32 @@
             rod.position.set(dx * axLen * 0.39, dy * axLen * 0.39, dz * axLen * 0.39);
             g.add(rod);
 
-            /* cone (seta) */
-            var coneH = axLen * 0.18;
-            var coneGeo = new THREE.ConeGeometry(axLen * 0.018, coneH, 8);
-            var cone = new THREE.Mesh(coneGeo, mat);
-            cone.renderOrder = 5;
-            if (dx) cone.rotation.z = -Math.PI / 2;
-            else if (dz) cone.rotation.x = dz > 0 ? Math.PI / 2 : -Math.PI / 2;
-            cone.position.set(dx * (axLen * 0.78 + coneH / 2), dy * (axLen * 0.78 + coneH / 2), dz * (axLen * 0.78 + coneH / 2));
-            g.add(cone);
-
-            /* label */
+            /* quadrado sempre de frente para a câmara (sprite), com a letra dentro */
             var cv = document.createElement('canvas');
             cv.width = 64; cv.height = 64;
             var lctx = cv.getContext('2d');
-            lctx.font = 'bold 46px sans-serif';
-            lctx.textAlign = 'center'; lctx.textBaseline = 'middle';
+            var r = 14;
+            lctx.beginPath();
+            lctx.moveTo(r, 0);
+            lctx.arcTo(64, 0, 64, 64, r);
+            lctx.arcTo(64, 64, 0, 64, r);
+            lctx.arcTo(0, 64, 0, 0, r);
+            lctx.arcTo(0, 0, 64, 0, r);
+            lctx.closePath();
             lctx.fillStyle = '#' + hex.toString(16).padStart(6, '0');
+            lctx.fill();
+            lctx.font = 'bold 40px sans-serif';
+            lctx.textAlign = 'center'; lctx.textBaseline = 'middle';
+            lctx.fillStyle = '#ffffff';
             lctx.fillText(labelTxt, 32, 34);
+            var tex = new THREE.CanvasTexture(cv);
             var sp = new THREE.Sprite(new THREE.SpriteMaterial({
-                map: new THREE.CanvasTexture(cv), depthTest: false, transparent: true,
+                map: tex, depthTest: true, transparent: true,
             }));
             sp.renderOrder = 6;
-            var s = axLen * 0.28;
+            var s = axLen * 0.045;
             sp.scale.set(s, s, 1);
-            var tip = axLen * 0.78 + coneH;
+            var tip = axLen * 0.78;
             sp.position.set(dx * (tip + s * 0.6), dy * (tip + s * 0.6), dz * (tip + s * 0.6));
             g.add(sp);
             return g;
@@ -1001,8 +1002,11 @@
 
     /* ── LAYOUT ─────────────────────────────────────────────────── */
     /* Fração da área do viewer ocupada pelo canvas 3D. <1 deixa margem à
-       volta (look mais contido/profissional). 0.9 = canvas 10% menor. */
+       volta (look mais contido/profissional). 0.9 = canvas 10% menor.
+       Na página /personalizar (.atp-pz-3d) o canvas ocupa 100% da moldura,
+       para se fundir visualmente com o fundo em torno. */
     var VIEWER_SCALE = 0.9;
+    var VIEWER_SCALE_PZ = 1;
     function getViewerSize() {
         /* A moldura (#atp-dl-viewer) tem agora tamanho próprio fixo (CSS:
            aspect-ratio 1/1 dentro de .atp-dl-media) — o canvas usa o
@@ -1012,9 +1016,11 @@
         var rect = viewerEl ? viewerEl.getBoundingClientRect() : null;
         var availW = rect ? rect.width  : 400;
         var availH = rect ? rect.height : 400;
+        var isPz = !!document.querySelector('.atp-pz-3d');
+        var scale = isPz ? VIEWER_SCALE_PZ : VIEWER_SCALE;
         return {
-            w: Math.max(200, Math.round(availW * VIEWER_SCALE)),
-            h: Math.max(200, Math.round(availH * VIEWER_SCALE)),
+            w: Math.max(200, Math.round(availW * scale)),
+            h: Math.max(200, Math.round(availH * scale)),
         };
     }
     function resizeRenderer() {
@@ -1044,11 +1050,11 @@
     /* ── INIT ───────────────────────────────────────────────────── */
     function initThree() {
         scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x1e293b);
+        scene.background = new THREE.Color(0xeaf3fa);
 
         var sz = getViewerSize();
-        camera   = new THREE.PerspectiveCamera(45, sz.w / sz.h, 0.1, 50000);
-        renderer = new THREE.WebGLRenderer({ canvas: c3, antialias: true });
+        camera   = new THREE.PerspectiveCamera(45, sz.w / sz.h, 1, 20000);
+        renderer = new THREE.WebGLRenderer({ canvas: c3, antialias: true, powerPreference: 'high-performance' });
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
         scene.add(new THREE.AmbientLight(0xffffff, 0.35));

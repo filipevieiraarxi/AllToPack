@@ -128,15 +128,15 @@
                                     <p class="atp-pz-step__hint">Medidas interiores em milímetros.</p>
 
                                     <div class="atp-pz-dim-grid">
-                                        <div class="atp-pz-dim-field">
+                                        <div class="atp-pz-dim-field atp-pz-dim-field--l">
                                             <label>Comprimento</label>
                                             <input type="number" id="iL" t-att-value="box_l" min="40" max="600"/>
                                         </div>
-                                        <div class="atp-pz-dim-field">
+                                        <div class="atp-pz-dim-field atp-pz-dim-field--w">
                                             <label>Largura</label>
                                             <input type="number" id="iW" t-att-value="box_w" min="30" max="250"/>
                                         </div>
-                                        <div class="atp-pz-dim-field">
+                                        <div class="atp-pz-dim-field atp-pz-dim-field--h">
                                             <label>Altura</label>
                                             <input type="number" id="iH" t-att-value="box_h" min="30" max="400"/>
                                         </div>
@@ -264,7 +264,7 @@
             <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"/>
             <script src="/alltoppack_website/static/src/js/OrbitControls.js"/>
             <script src="/alltoppack_website/static/src/js/dieline_parser.js?v=8.34"/>
-            <script src="/alltoppack_website/static/src/js/dieline_engine.js?v=142"/>
+            <script src="/alltoppack_website/static/src/js/dieline_engine.js?v=151"/>
             <script src="/alltoppack_website/static/src/js/dieline_logo2d.js?v=12"/>
             <script src="/alltoppack_website/static/src/js/personalizar.js?v=4"/>
 

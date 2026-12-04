@@ -112,6 +112,11 @@
     height: 100%;
     border-radius: 0;
     aspect-ratio: auto;
+    background: var(--atp-bg-light);
+}
+.atp-pz-3d .atp-dl-canvas3d {
+    border-radius: 0;
+    box-shadow: none;
 }
 
 /* Estado activo: trocado via JS (classe, não display:none) */
@@ -220,6 +225,19 @@
     border-color: var(--atp-primary);
     box-shadow: 0 0 0 .2rem rgba(28, 76, 150, .12);
 }
+
+/* Cores a condizer com os eixos L/W/H do modelo 3D */
+.atp-pz-dim-field--l label { color: #ff4444; }
+.atp-pz-dim-field--l input { border-color: #ff4444; }
+.atp-pz-dim-field--l input:focus { border-color: #ff4444; box-shadow: 0 0 0 .2rem rgba(255, 68, 68, .15); }
+
+.atp-pz-dim-field--w label { color: #4488ff; }
+.atp-pz-dim-field--w input { border-color: #4488ff; }
+.atp-pz-dim-field--w input:focus { border-color: #4488ff; box-shadow: 0 0 0 .2rem rgba(68, 136, 255, .15); }
+
+.atp-pz-dim-field--h label { color: #44cc44; }
+.atp-pz-dim-field--h input { border-color: #44cc44; }
+.atp-pz-dim-field--h input:focus { border-color: #44cc44; box-shadow: 0 0 0 .2rem rgba(68, 204, 68, .15); }
 
 /* Pills (material / side / quantity) */
 .atp-pz-pill-row {
