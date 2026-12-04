@@ -9,14 +9,17 @@
 
     document.addEventListener('DOMContentLoaded', function () {
 
-        /* Zoom inicial desta página — a moldura é bem maior que a do
-           /dieline, por isso precisa de uma distância de câmera própria
-           (testado manualmente via window.ATP_DIELINE.setZoom() na consola). */
-        var PZ_ZOOM_DEFAULT = 10000;
+        /* Zoom inicial desta página: usa o valor que o próprio
+           dieline_engine.js já calculou no boot (caixa planificada, a caber
+           na moldura) — não um valor fixo, que ficava errado consoante o
+           tamanho real da caixa/dieline de cada produto. O clamp de ±3 ticks
+           é calculado em torno desse valor assim que a vista 3D é mostrada
+           pela primeira vez (ver showView). */
         var PZ_ZOOM_STEP = 1000; // tamanho de cada "tick" de zoom (botão ou scroll)
         var PZ_ZOOM_TICKS = 3;   // máximo de ticks acima/abaixo do default
-        var PZ_ZOOM_MIN = PZ_ZOOM_DEFAULT - PZ_ZOOM_STEP * PZ_ZOOM_TICKS;
-        var PZ_ZOOM_MAX = PZ_ZOOM_DEFAULT + PZ_ZOOM_STEP * PZ_ZOOM_TICKS;
+        var PZ_ZOOM_DEFAULT = null;
+        var PZ_ZOOM_MIN = null;
+        var PZ_ZOOM_MAX = null;
 
         /* ── Toggle Fotografia / Vista 3D ────────────────────────── */
         var atpPzShowView = function () {}; // no-op fallback se a moldura não existir
@@ -40,9 +43,15 @@
                        tamanho real da moldura depois de ficar visível. */
                     setTimeout(function () {
                         window.dispatchEvent(new Event('resize'));
-                        if (!zoomedOutOnce && window.ATP_DIELINE && window.ATP_DIELINE.setZoom) {
+                        if (!zoomedOutOnce && window.ATP_DIELINE && window.ATP_DIELINE.getZoom) {
                             zoomedOutOnce = true;
-                            window.ATP_DIELINE.setZoom(PZ_ZOOM_DEFAULT);
+                            /* Captura o zoom já calculado pelo engine no boot
+                               (caixa planificada a caber na moldura) como
+                               default desta página, e define o range de
+                               clamp (±3 ticks) à volta dele. */
+                            PZ_ZOOM_DEFAULT = window.ATP_DIELINE.getZoom();
+                            PZ_ZOOM_MIN = PZ_ZOOM_DEFAULT - PZ_ZOOM_STEP * PZ_ZOOM_TICKS;
+                            PZ_ZOOM_MAX = PZ_ZOOM_DEFAULT + PZ_ZOOM_STEP * PZ_ZOOM_TICKS;
                         }
                     }, 0);
                 }
@@ -74,7 +83,9 @@
             function applyDelta(delta) {
                 if (!window.ATP_DIELINE || !window.ATP_DIELINE.setZoom) return;
                 var r = window.ATP_DIELINE.getZoom() + delta;
-                r = Math.max(PZ_ZOOM_MIN, Math.min(PZ_ZOOM_MAX, r));
+                if (PZ_ZOOM_MIN != null && PZ_ZOOM_MAX != null) {
+                    r = Math.max(PZ_ZOOM_MIN, Math.min(PZ_ZOOM_MAX, r));
+                }
                 window.ATP_DIELINE.setZoom(r);
             }
             function interceptClick(delta) {

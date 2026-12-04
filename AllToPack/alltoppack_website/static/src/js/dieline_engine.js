@@ -17,14 +17,17 @@
     var animT = 0, animPlaying = false, animDir = 1, animRAF = null;
     var autoRotate = false, currentView = '3d';
 
-    /* TARGET_SCENE_SIZE: a geometria 3D é sempre normalizada (ver rebuild() e
-       boot()) para que a maior dimensão da caixa FECHADA mapeie para este
-       valor fixo — o tamanho visual da caixa no ecrã não muda ao editar
-       L/W/H (só os valores/cotas de texto mudam, geridos à parte no SVG 2D
-       gerado no backend). Por isso ZOOM_MIN/MAX deixam de precisar de ser
-       recalculados por rebuild: sceneSize é sempre ~TARGET_SCENE_SIZE. */
-    var TARGET_SCENE_SIZE = 260;
+    /* geo.unit=1 sempre (SVGs da BD já em escala real, 1 unidade = 1mm) — a
+       caixa fechada tem o tamanho real em mm na cena, por isso ZOOM_MIN/MAX/
+       DEFAULT têm de ser recalculados a cada build a partir de sceneSize
+       (maior dimensão real da caixa fechada), em vez de constantes fixas. */
+    var TARGET_SCENE_SIZE = 260; /* fallback antes do primeiro build */
     var ZOOM_MIN = TARGET_SCENE_SIZE * 0.9, ZOOM_MAX = TARGET_SCENE_SIZE * 2.2, ZOOM_DEFAULT = TARGET_SCENE_SIZE * 1.6;
+    function recalcZoomRange() {
+        ZOOM_MIN = sceneSize * 0.9;
+        ZOOM_MAX = sceneSize * 2.2;
+        ZOOM_DEFAULT = sceneSize * 1.6;
+    }
 
     /* DOM */
     var c3     = document.getElementById('canvas3d');
@@ -37,6 +40,10 @@
     var scene, camera, renderer, boxPivot, boxGroup, baseSpin, axesHelper;
     var sph = { r: ZOOM_DEFAULT };
     var flatSize = ZOOM_DEFAULT;
+    /* Centro (mundo, plano XZ) da bounding box da dieline planificada —
+       usado para a câmara olhar para o meio de TODA a dieline aberta, não
+       para a origem do painel p0 (que fica deslocada quando há abas à volta). */
+    var flatCenter = { x: 0, y: 0 };
     /* Rotação livre sem gimbal lock: quaternion acumulado no boxPivot (inicializado em initThree) */
     var rotQuat = null;
 
@@ -190,6 +197,12 @@
             if(sy<fyMin)fyMin=sy; if(sy>fyMax)fyMax=sy;
         }); });
         flatSize = Math.max(fxMax-fxMin, fyMax-fyMin, 50);
+        /* Centro da bbox planificada, já convertido para o referencial MUNDO
+           da câmara: boxGroup roda -90° em X e desloca (-p0cx,-p0cy), logo um
+           ponto local (lx, 0, ly_local) vai para mundo (lx-p0cx, ly_local-p0cy, 0).
+           Serve para a câmara olhar para o meio de TODA a dieline aberta, não
+           para a origem do painel p0 (que fica deslocada quando há abas à volta). */
+        flatCenter = { x: (fxMin + fxMax) / 2 - p0cx, y: (fyMin + fyMax) / 2 - p0cy };
         sceneSize = Math.max(baseL, baseW, maxH, 50);
         /* geo.unit já normaliza a maior dimensão para TARGET_SCENE_SIZE (ver
            rebuild()/boot()), por isso sceneSize ronda sempre esse valor e
@@ -473,6 +486,7 @@
 
 
         sceneCenter = { x: 0, y: 0, z: 0 };
+        recalcZoomRange();
 
         updateInfo(geo);
         /* Recalcular tamanho do canvas após construção — sidebar pode ter mudado */
@@ -996,8 +1010,15 @@
 
     /* ── CAMERA ─────────────────────────────────────────────────── */
     function updateCam() {
-        camera.position.set(0, 0, sph.r);
-        camera.lookAt(0, 0, 0);
+        /* No estado planificado (animT≈0) a câmara olha para o centro real
+           da dieline aberta (flatCenter), não para a origem do painel p0
+           (que fica deslocada quando há abas à volta). À medida que a caixa
+           fecha, o foco volta gradualmente à origem (centro da caixa montada). */
+        var k = Math.min(1, animT / 0.15);
+        var lx = flatCenter.x * (1 - k);
+        var ly = flatCenter.y * (1 - k);
+        camera.position.set(lx, ly, sph.r);
+        camera.lookAt(lx, ly, 0);
     }
 
     /* ── LAYOUT ─────────────────────────────────────────────────── */
@@ -1126,6 +1147,32 @@
             updateSlider(Math.round(animT * 100));
             updateFolds(animT);
             animRAF = requestAnimationFrame(step);
+        })();
+    }
+    /* Animação de arranque: caixa planificada → montada, com o zoom a
+       acompanhar suavemente até ZOOM_DEFAULT (sem "pop" de câmara no fim). */
+    function playBootFold() {
+        if (!folds.length) { animT = 1; updateSlider(100); updateFolds(1); sph.r = ZOOM_DEFAULT; updateCam(); return; }
+        var zoomFrom = sph.r;
+        var bootRAF = null;
+        (function step() {
+            var EDGE = 0.35;
+            var ramp = EDGE + (1 - EDGE) * Math.sin(Math.PI * animT);
+            var phaseSpeed = (insertData && animT >= INSERT_START) ? 0.40 : 1.0;
+            animT += 0.0046 * ramp * phaseSpeed;
+            if (animT >= 1) {
+                animT = 1;
+                updateSlider(100);
+                updateFolds(1);
+                sph.r = ZOOM_DEFAULT;
+                updateCam();
+                return;
+            }
+            updateSlider(Math.round(animT * 100));
+            updateFolds(animT);
+            sph.r = zoomFrom + (ZOOM_DEFAULT - zoomFrom) * ease(animT);
+            updateCam();
+            bootRAF = requestAnimationFrame(step);
         })();
     }
     function stopAnim() {
@@ -1351,20 +1398,9 @@
             if (!svgText) return;
             var geo = DielineParser.build(svgText, _cfg.type || 'GENERIC');
             if (!geo.nodes || !geo.nodes.length) return;
-            /* SVGs da BD estão em escala real (1 px = 1 mm, geo.unit=1).
-               Referência original: maior dimensão do panel_0 em px (= mm).
-               Se _cfg.L/W/H estiverem preenchidos usa-os; senão usa bbox do panel_0. */
-            var origMax = Math.max(_cfg.L || 0, _cfg.W || 0, _cfg.H || 0);
-            if (origMax <= 0 && geo.nodes[0]) {
-                var rbb = DielineParser._bbox(geo.nodes[0].points);
-                origMax = Math.max(rbb.w, rbb.h);
-            }
-            if (origMax > 0) {
-                /* Tamanho visual fixo: a maior dimensão do panel_0 mapeia
-                   sempre para TARGET_SCENE_SIZE, independente de L/W/H — a
-                   caixa não cresce/encolhe no ecrã ao mudar as medidas. */
-                geo.unit = origMax / TARGET_SCENE_SIZE;
-            }
+            /* SVGs da BD já estão em escala real (1 unidade SVG = 1mm) —
+               confiar nessa escala nativa em vez de a recalcular (ver boot()). */
+            geo.unit = 1;
             stopAnim(); animT = 1; animDir = 1; updateSlider(100);
             buildFromGeometry(geo);
             updateCam();
@@ -1459,20 +1495,30 @@
                     if (iW) iW.value = Math.round(geo.meta.width);
                     if (iH) iH.value = Math.round(geo.meta.height);
                 }
-                /* Mesma normalização de tamanho visual fixo do rebuild(): a
-                   maior dimensão do panel_0 mapeia sempre para
-                   TARGET_SCENE_SIZE, independente das mm reais do produto. */
-                var bootMax = Math.max(_cfg.L || 0, _cfg.W || 0, _cfg.H || 0);
-                if (bootMax <= 0 && geo.nodes[0]) {
-                    var bootBbox = DielineParser._bbox(geo.nodes[0].points);
-                    bootMax = Math.max(bootBbox.w, bootBbox.h);
-                }
-                if (bootMax > 0) geo.unit = bootMax / TARGET_SCENE_SIZE;
-                /* Estado inicial: caixa MONTADA (fechada), não planificada.
+                /* SVGs da BD já estão em escala real (1 unidade SVG = 1mm) e
+                   contêm a dieline completa (todos os painéis no mesmo
+                   referencial) — geo.unit=1 confia nessa escala nativa em vez
+                   de a recalcular a partir de L/W/H (isso inflava o bbox do
+                   plano aberto, ver histórico). A caixa fechada passa a ter o
+                   tamanho real em mm na cena, em vez de um tamanho fixo. */
+                geo.unit = 1;
+                /* Estado inicial: caixa ABERTA (planificada) e centrada, com
+                   zoom ajustado para caber o dieline completo.
                    buildFromGeometry() já chama updateFolds(animT) internamente. */
-                animT = 1; updateSlider(100);
+                animT = 0; updateSlider(0);
                 buildFromGeometry(geo);
-                sph.r = ZOOM_DEFAULT;
+                /* Distância de câmara necessária para o flatSize (bbox real
+                   em mm da dieline planificada) caber no FOV vertical da
+                   câmara, com uma margem de 12%. Depois aproxima o
+                   equivalente a 3 cliques do botão de zoom-in (mesmo passo:
+                   sceneSize * 0.08 por clique), para a caixa plana preencher
+                   melhor a moldura. */
+                var fovRad = camera.fov * Math.PI / 180;
+                var fitZoom = (flatSize * 1.12 / 2) / Math.tan(fovRad / 2);
+                /* Sem clamp a ZOOM_MIN aqui: este é o zoom do estado aberto/
+                   planificado (flatSize é bem maior que a caixa fechada, que
+                   é a escala que ZOOM_MIN pressupõe). */
+                sph.r = Math.max(1, fitZoom - sceneSize * 0.08 * 3);
                 updateCam();
                 /* Notificar o Logo2D após o geo estar montado */
                 if (window.ATP_LOGO2D && window.ATP_LOGO2D.onGeoReady) {

@@ -264,9 +264,9 @@
             <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"/>
             <script src="/alltoppack_website/static/src/js/OrbitControls.js"/>
             <script src="/alltoppack_website/static/src/js/dieline_parser.js?v=8.34"/>
-            <script src="/alltoppack_website/static/src/js/dieline_engine.js?v=151"/>
+            <script src="/alltoppack_website/static/src/js/dieline_engine.js?v=169"/>
             <script src="/alltoppack_website/static/src/js/dieline_logo2d.js?v=12"/>
-            <script src="/alltoppack_website/static/src/js/personalizar.js?v=4"/>
+            <script src="/alltoppack_website/static/src/js/personalizar.js?v=5"/>
 
         </t>
     </template>
