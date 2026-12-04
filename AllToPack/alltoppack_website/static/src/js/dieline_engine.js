@@ -563,24 +563,6 @@
         var mesh = shapeMesh(pts2d, color, node.key, node.stackOrder || 0);
         meshGroup.add(mesh);
 
-        /* label de debug — número do painel centrado na face */
-        (function() {
-            var cv = document.createElement('canvas'); cv.width = 256; cv.height = 256;
-            var ctx = cv.getContext('2d');
-            ctx.fillStyle = node._isLid ? 'rgba(100,180,255,0.92)' : 'rgba(255,230,0,0.92)'; ctx.fillRect(0,0,256,256);
-            ctx.fillStyle = '#000'; ctx.font = 'bold 160px sans-serif'; ctx.textAlign = 'center';
-            ctx.fillText(node.key.replace('panel_','p'), 128, 190);
-            var lbl = new THREE.Mesh(
-                new THREE.PlaneGeometry(60, 60),
-                new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false, transparent: true, side: THREE.DoubleSide })
-            );
-            var cx = 0, cy = 0;
-            pts2d.forEach(function(p){ cx+=p.x; cy+=p.y; });
-            lbl.position.set(cx/pts2d.length, cy/pts2d.length, 3);
-            lbl.renderOrder = 999;
-            foldGroup.add(lbl);
-        })();
-
         /* Guardar a transformação SVG→local deste painel para uso no logo.
            Também guardamos o ângulo de rotação do referencial local face ao SVG,
            para compensar na rotação do logo ao construir a textura.
@@ -895,6 +877,16 @@
                 exitInsertMode();
             }
         }
+
+        /* Eixos L/W/H só visíveis com a caixa completamente fechada/montada —
+           não fazem sentido no estado planificado nem a meio da animação. */
+        if (axesHelper) axesHelper.visible = (t >= 1);
+
+        /* Câmara: antecipa a transição para o centro (origem/p0) a partir de
+           30% do fecho — não espera pelo t=1 — para ficar mais orgânico,
+           sobreposta com o resto do fold em vez de só acontecer no fim.
+           Ao reabrir, volta a descentrar simetricamente ao descer de 30%. */
+        animateCamCenterTo(t >= 0.3 ? 1 : 0);
     }
 
     function clearScene() {
@@ -973,6 +965,10 @@
         axesHelper.add(makeArrow(0, 1, 0, 0x4488ff, 'W'));
         axesHelper.add(makeArrow(0, 0, -1, 0x44cc44, 'H'));
 
+        /* Só visíveis com a caixa completamente fechada (ver updateFolds) —
+           nunca aparecem no estado inicial/planificado. */
+        axesHelper.visible = (animT >= 1);
+
         boxGroup.add(axesHelper);
     }
 
@@ -1010,15 +1006,42 @@
 
     /* ── CAMERA ─────────────────────────────────────────────────── */
     function updateCam() {
-        /* No estado planificado (animT≈0) a câmara olha para o centro real
-           da dieline aberta (flatCenter), não para a origem do painel p0
-           (que fica deslocada quando há abas à volta). À medida que a caixa
-           fecha, o foco volta gradualmente à origem (centro da caixa montada). */
-        var k = Math.min(1, animT / 0.15);
+        /* No estado planificado/a meio do fold a câmara olha para o centro
+           real da dieline aberta (flatCenter), não para a origem do painel p0
+           (que fica deslocada quando há abas à volta). Só depois da caixa
+           ficar completamente fechada é que o foco desliza suavemente para a
+           origem (centro da caixa montada, baseado no p0), e volta a
+           descentrar suavemente ao reabrir — ver camCenterT/
+           animateCamCenterTo(), progresso próprio, não ligado a animT. */
+        var k = camCenterT;
         var lx = flatCenter.x * (1 - k);
         var ly = flatCenter.y * (1 - k);
         camera.position.set(lx, ly, sph.r);
         camera.lookAt(lx, ly, 0);
+    }
+
+    /* Progresso (0..1) da transição de câmara flatCenter(0)→origem(1),
+       disparada pelo estado fechado/aberto da caixa (ver updateFolds) —
+       independente/separada da velocidade da animação de dobra, e suave
+       nos dois sentidos (fechar→centrar e reabrir→descentrar). */
+    var camCenterT = 0;
+    var camCenterRAF = null;
+    var camCenterTarget = 0;
+    function animateCamCenterTo(target) {
+        camCenterTarget = target;
+        if (camCenterRAF) return; /* já em curso, vai convergir para o novo alvo */
+        (function step() {
+            var diff = camCenterTarget - camCenterT;
+            if (Math.abs(diff) < 0.004) {
+                camCenterT = camCenterTarget;
+                updateCam();
+                camCenterRAF = null;
+                return;
+            }
+            camCenterT += diff * 0.08;
+            updateCam();
+            camCenterRAF = requestAnimationFrame(step);
+        })();
     }
 
     /* ── LAYOUT ─────────────────────────────────────────────────── */
@@ -1127,6 +1150,10 @@
     /* ── ANIM ───────────────────────────────────────────────────── */
     function startAnim() {
         if (!folds.length) return;
+        /* Se já está fechada (100%), o play reabre-a; senão fecha-a. Impede
+           ficar preso em animT=1 (sem isto, animDir ficava sempre 1 depois
+           de um fecho completo, já que o play deixou de "ricochetear"). */
+        animDir = (animT >= 1) ? -1 : 1;
         animPlaying = true;
         var icon = document.getElementById('ctrl-anim-icon');
         if (icon) icon.className = 'fa fa-stop';
@@ -1142,8 +1169,20 @@
                parecer cómica. */
             var phaseSpeed = (insertData && animT >= INSERT_START) ? 0.40 : 1.0;
             animT += 0.0046 * ramp * phaseSpeed * animDir;
-            if (animT >= 1) { animT = 1; animDir = -1; }
-            if (animT <= 0) { animT = 0; animDir =  1; }
+            if (animT >= 1) {
+                animT = 1;
+                updateSlider(100);
+                updateFolds(1);
+                stopAnim();
+                return;
+            }
+            if (animT <= 0) {
+                animT = 0;
+                updateSlider(0);
+                updateFolds(0);
+                stopAnim();
+                return;
+            }
             updateSlider(Math.round(animT * 100));
             updateFolds(animT);
             animRAF = requestAnimationFrame(step);
