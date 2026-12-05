@@ -678,6 +678,11 @@
            face recebe ou perde textura de artwork */
         outer.userData.order = order || 0;
         inner.userData.order = order || 0;
+        /* Cor original do painel (COL_WALL ou COL_LID) — guardada para
+           applyLogoTexture/clearLogoTexture poderem repor/usar exactamente
+           esta cor, em vez de assumir sempre COL_WALL. */
+        outer.userData.baseColor = color;
+        inner.userData.baseColor = color;
         /* SELECIONÁVEL para artwork?
            TODAS as flaps (corpo + tampa) e o roll seguem a MESMA lógica:
            - caixa ABERTA → selecionáveis (o utilizador pode pôr logo nelas);
@@ -1089,6 +1094,10 @@
         var b3 = document.getElementById('ctrl-3d');     if (b3) b3.classList.toggle('active', is3d);
         var b2 = document.getElementById('ctrl-2d');     if (b2) b2.classList.toggle('active', is2d);
         var bL = document.getElementById('ctrl-logo2d'); if (bL) bL.classList.toggle('active', isLogo);
+        /* Páginas como /personalizar reagem a esta mudança (ex. expandir o
+           layout quando a vista "2D Logo" fica activa) sem acoplamento
+           directo ao engine. */
+        window.dispatchEvent(new CustomEvent('atp:view-changed', { detail: { view: v } }));
     }
 
     /* ── INIT ───────────────────────────────────────────────────── */
@@ -1398,6 +1407,9 @@
         mesh._logoTex = tex;
         var side = mesh.material.side;
         mesh.material.dispose();
+        /* O canvas de logo2D.js já pinta o fundo com a cor real do cartão
+           (wallColorHex), por isso aqui basta aplicar o map, sem "color"
+           a multiplicar por cima (senão escurece ligeiramente o tom). */
         mesh.material = new THREE.MeshStandardMaterial(applyPolyOffset({
             map: tex, side: side, roughness: 0.85, metalness: 0,
         }, mesh.userData.order || 0));
@@ -1408,10 +1420,22 @@
         var mesh = meshMap[meshKey];
         if (!mesh || !mesh.material) return;
         if (mesh._logoTex) { mesh._logoTex.dispose(); mesh._logoTex = null; }
-        /* Restaurar material base (cor kartão) */
-        var color  = (mesh.name && /_outer$/.test(mesh.name)) ? COL_WALL : COL_WALL;
+        /* Restaurar a cor original deste painel especificamente (pode ser
+           COL_WALL ou COL_LID, guardada em userData.baseColor). */
+        var color = (mesh.userData && mesh.userData.baseColor !== undefined) ? mesh.userData.baseColor : COL_WALL;
         mesh.material = makeMatSide(color, mesh.material.side, mesh.userData.order || 0);
         mesh.material.needsUpdate = true;
+    }
+
+    /* Cor original ("#rrggbb") do painel identificado por meshKey (com
+       sufixo _outer/_inner) — usada por dieline_logo2d.js para pintar o
+       fundo da textura do logo com a MESMA cor que o painel já tinha, em
+       vez de assumir sempre COL_WALL (paineis-tampa usam COL_LID). */
+    function wallColorHexFor(meshKey) {
+        var resolvedKey = _resolveRootSuffix(meshKey);
+        var mesh = meshMap[resolvedKey];
+        var color = (mesh && mesh.userData && mesh.userData.baseColor !== undefined) ? mesh.userData.baseColor : COL_WALL;
+        return '#' + color.toString(16).padStart(6, '0');
     }
 
     /* API mínima exposta (debug / testes headless) */
@@ -1431,21 +1455,44 @@
         setZoom:    function (r) { sph.r = Math.max(1, r); updateCam(); },
         applyLogoTexture: applyLogoTexture,
         clearLogoTexture: clearLogoTexture,
+        /* Cor original ("#rrggbb") do painel meshKey (_outer/_inner) —
+           dieline_logo2d.js pinta o fundo da textura do logo com esta cor
+           (lida do mesh real, não hardcoded) para que o painel não mude
+           de cor onde não há logo. */
+        wallColorHexFor: wallColorHexFor,
         setFold: function (t) { animT = t; updateFolds(t); },
+        /* Pede ao backend o SVG escalado para as novas medidas L/W/H
+           (_scale_dieline_svg, mesma lógica usada em /dieline/order/save)
+           e reconstrói o modelo 3D com ele. Devolve uma Promise. */
         rebuild: function (L, W, H) {
-            var svgText = svgTextCache;
-            if (!svgText) return;
-            var geo = DielineParser.build(svgText, _cfg.type || 'GENERIC');
-            if (!geo.nodes || !geo.nodes.length) return;
-            /* SVGs da BD já estão em escala real (1 unidade SVG = 1mm) —
-               confiar nessa escala nativa em vez de a recalcular (ver boot()). */
-            geo.unit = 1;
-            stopAnim(); animT = 1; animDir = 1; updateSlider(100);
-            buildFromGeometry(geo);
-            updateCam();
-            if (window.ATP_LOGO2D && window.ATP_LOGO2D.onGeoReady) {
-                window.ATP_LOGO2D.onGeoReady(geo, svgText);
-            }
+            if (!_cfg.productId) return Promise.reject(new Error('no_product'));
+            return fetch('/dieline/svg/scaled', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ jsonrpc: '2.0', method: 'call', params: {
+                    product_id: _cfg.productId,
+                    box_l: L, box_w: W, box_h: H,
+                } }),
+            })
+            .then(function (r) { return r.json(); })
+            .then(function (res) {
+                var result = res.result || {};
+                if (result.error || !result.svg) throw new Error(result.error || 'empty_svg');
+                var svgText = result.svg;
+                var geo = DielineParser.build(svgText, _cfg.type || 'GENERIC');
+                if (!geo.nodes || !geo.nodes.length) throw new Error('parse_failed');
+                /* SVGs da BD já estão em escala real (1 unidade SVG = 1mm) —
+                   confiar nessa escala nativa em vez de a recalcular (ver boot()). */
+                geo.unit = 1;
+                svgTextCache = svgText;
+                _cfg.L = L; _cfg.W = W; _cfg.H = H;
+                stopAnim(); animT = 1; animDir = 1; updateSlider(100);
+                buildFromGeometry(geo);
+                updateCam();
+                if (window.ATP_LOGO2D && window.ATP_LOGO2D.onGeoReady) {
+                    window.ATP_LOGO2D.onGeoReady(geo, svgText);
+                }
+            });
         },
     };
 
@@ -1471,25 +1518,50 @@
             return v;
         }
 
-        var btnApply = document.getElementById('btnApply');
         var dimErrorEl = document.getElementById('dimError');
-        if (btnApply) {
-            btnApply.addEventListener('click', function () {
-                var violations = [];
-                var L = clampedInputValue('iL', 'Length', violations);
-                var W = clampedInputValue('iW', 'Width', violations);
-                var H = clampedInputValue('iH', 'Height', violations);
-                if (violations.length) {
+        var applySeq = 0; /* descarta respostas de pedidos já ultrapassados por um mais recente */
+
+        function applyDims() {
+            var violations = [];
+            var L = clampedInputValue('iL', 'Length', violations);
+            var W = clampedInputValue('iW', 'Width', violations);
+            var H = clampedInputValue('iH', 'Height', violations);
+            if (violations.length) {
+                if (dimErrorEl) {
+                    dimErrorEl.textContent = violations.join(' · ') + ' — corrige o valor antes de atualizar.';
+                    dimErrorEl.style.display = '';
+                }
+                return; /* não renderiza com valor fora do limite */
+            }
+            if (L === _cfg.L && W === _cfg.W && H === _cfg.H) return; /* sem alteração real */
+            if (dimErrorEl) dimErrorEl.style.display = 'none';
+            var mySeq = ++applySeq;
+            window.ATP_DIELINE.rebuild(L, W, H)
+                .catch(function () {
+                    if (mySeq !== applySeq) return; /* resposta obsoleta, ignorar */
                     if (dimErrorEl) {
-                        dimErrorEl.textContent = violations.join(' · ') + ' — corrige o valor antes de atualizar.';
+                        dimErrorEl.textContent = 'Não foi possível atualizar o modelo com estas medidas.';
                         dimErrorEl.style.display = '';
                     }
-                    return; /* não renderiza com valor fora do limite */
-                }
-                if (dimErrorEl) dimErrorEl.style.display = 'none';
-                window.ATP_DIELINE.rebuild(L, W, H);
-            });
+                });
         }
+
+        /* Debounce: espera uma pausa na digitação antes de pedir o rebuild
+           ao backend, para não disparar um pedido por cada tecla/scroll. */
+        var applyDimsDebounced = (function () {
+            var timer = null;
+            return function () {
+                if (timer) clearTimeout(timer);
+                timer = setTimeout(applyDims, 450);
+            };
+        })();
+
+        ['iL', 'iW', 'iH'].forEach(function (id) {
+            var el = document.getElementById(id);
+            if (!el) return;
+            el.addEventListener('input', applyDimsDebounced);
+            el.addEventListener('change', applyDims); /* setas/scroll do number input: aplicar já */
+        });
 
         /* Interceptar o Add to Cart — gravar config dieline antes de submeter */
         var cartForm = document.getElementById('atp-cart-form');

@@ -22,10 +22,13 @@
 
                     <h1 class="atp-pz-title">Vamos dar forma à sua marca.</h1>
 
-                    <div class="row g-4 atp-pz-body">
+                    <div class="row g-4 atp-pz-body" id="atp-pz-body">
 
-                        <!-- ── MEDIA (esquerda): toggle Fotografia/Vista 3D ── -->
-                        <div class="col-lg-6">
+                        <!-- MEDIA (esquerda): toggle Fotografia/Vista 3D.
+                             col-lg-12 quando o editor de Design (2D Logo) fica
+                             activo; ver a classe modificadora no CSS e o
+                             listener do evento atp:view-changed no JS. -->
+                        <div class="col-lg-6 atp-pz-col-media" id="atp-pz-col-media">
                             <div class="atp-pz-media">
 
                                 <div class="atp-pz-view-toggle" role="tablist">
@@ -34,6 +37,9 @@
                                     </button>
                                     <button type="button" id="pz-view-3d" class="atp-pz-view-btn" data-atp-view="3d">
                                         Vista 3D
+                                    </button>
+                                    <button type="button" id="pz-view-design" class="atp-pz-view-btn atp-pz-view-btn--design" data-atp-view="design" style="display:none">
+                                        Design
                                     </button>
                                 </div>
 
@@ -117,8 +123,9 @@
                             </div>
                         </div>
 
-                        <!-- ── STEPS (direita) ── -->
-                        <div class="col-lg-6">
+                        <!-- STEPS (direita) — escondida suavemente enquanto o
+                             editor de Design (2D Logo) está activo. -->
+                        <div class="col-lg-6 atp-pz-col-steps" id="atp-pz-col-steps">
                             <div class="atp-pz-steps">
 
                                 <!-- 01 — FORMATO -->
@@ -142,9 +149,6 @@
                                         </div>
                                     </div>
                                     <span id="dimError" class="atp-dim-error" style="display:none"/>
-                                    <button type="button" id="btnApply" class="atp-pz-btn-ghost">
-                                        <i class="fa fa-refresh me-1"/>Atualizar vista 3D
-                                    </button>
                                 </div>
 
                                 <!-- 02 — MATERIAL E IMPRESSÃO -->
@@ -264,9 +268,9 @@
             <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"/>
             <script src="/alltoppack_website/static/src/js/OrbitControls.js"/>
             <script src="/alltoppack_website/static/src/js/dieline_parser.js?v=8.34"/>
-            <script src="/alltoppack_website/static/src/js/dieline_engine.js?v=174"/>
-            <script src="/alltoppack_website/static/src/js/dieline_logo2d.js?v=12"/>
-            <script src="/alltoppack_website/static/src/js/personalizar.js?v=5"/>
+            <script src="/alltoppack_website/static/src/js/dieline_engine.js?v=179"/>
+            <script src="/alltoppack_website/static/src/js/dieline_logo2d.js?v=14"/>
+            <script src="/alltoppack_website/static/src/js/personalizar.js?v=9"/>
 
         </t>
     </template>

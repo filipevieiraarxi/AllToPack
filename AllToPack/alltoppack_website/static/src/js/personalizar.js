@@ -58,13 +58,95 @@
             }
             atpPzShowView = showView;
 
-            btnPhoto.addEventListener('click', function () { showView('photo'); });
-            btn3d.addEventListener('click', function () { showView('3d'); });
+            btnPhoto.addEventListener('click', function () {
+                showView('photo');
+                var btn3dEngine = document.getElementById('ctrl-3d');
+                if (btn3dEngine) btn3dEngine.click();
+            });
+            btn3d.addEventListener('click', function () {
+                showView('3d');
+                /* Se vínhamos do editor de Design (vista interna 'logo2d'
+                   do engine), "Vista 3D" tem de repor o modelo 3D, não só
+                   mostrar a moldura — senão o canvas 2D Logo continuava
+                   visível por baixo. */
+                var btn3dEngine = document.getElementById('ctrl-3d');
+                if (btn3dEngine) btn3dEngine.click();
+            });
 
             if (rotateBtn) {
                 rotateBtn.addEventListener('click', function () {
                     var btn = document.getElementById('ctrl-rotate');
                     if (btn) btn.click();
+                });
+            }
+        })();
+
+        /* ── Expansão do editor de Design (2D Logo) ──────────────────
+           dieline_engine.js dispara 'atp:view-changed' sempre que
+           setView() corre (views internas: '3d' | '2d' | 'logo2d').
+           Quando fica 'logo2d', expandimos a coluna MEDIA para a
+           largura total e escondemos os STEPS; ao voltar para '3d'
+           (ou '2d'), repomos o layout de duas colunas. O botão
+           "Design" (pz-view-design) fica visível enquanto o editor está
+           activo OU sempre que já exista pelo menos um logo colocado
+           (em qualquer face) — assim o utilizador consegue voltar a
+           abrir o editor depois de já ter saído dele, sem reenviar o
+           upload. ──────────────────────────────────────────────── */
+        (function () {
+            var body     = document.getElementById('atp-pz-body');
+            var btnPhoto = document.getElementById('pz-view-photo');
+            var btn3d    = document.getElementById('pz-view-3d');
+            var btnDesign = document.getElementById('pz-view-design');
+            if (!body) return;
+
+            var inDesignMode = false;
+
+            function hasAnyLogos() {
+                return !!(window.ATP_LOGO2D && window.ATP_LOGO2D.hasAnyLogos && window.ATP_LOGO2D.hasAnyLogos());
+            }
+
+            function refreshDesignBtnVisibility() {
+                if (!btnDesign) return;
+                btnDesign.style.display = (inDesignMode || hasAnyLogos()) ? '' : 'none';
+            }
+
+            function setDesignMode(active) {
+                inDesignMode = active;
+                body.classList.toggle('atp-pz-body--design', active);
+                if (btnDesign) btnDesign.classList.toggle('active', active);
+                if (active) {
+                    if (btnPhoto) btnPhoto.classList.remove('active');
+                    if (btn3d) btn3d.classList.remove('active');
+                }
+                refreshDesignBtnVisibility();
+                /* A moldura muda de tamanho com a transição CSS — o
+                   Three.js precisa de recalcular o canvas várias vezes
+                   enquanto a largura anima (não só no fim). */
+                var steps = 8;
+                for (var i = 1; i <= steps; i++) {
+                    setTimeout(function () {
+                        window.dispatchEvent(new Event('resize'));
+                    }, i * 50);
+                }
+            }
+
+            window.addEventListener('atp:view-changed', function (ev) {
+                setDesignMode(ev.detail && ev.detail.view === 'logo2d');
+            });
+
+            /* Disparado por dieline_logo2d.js sempre que um logo é
+               adicionado/removido (placePanelCenter, placeImage,
+               removeSelected, removeLogoAt) — mantém o botão em sincronia
+               mesmo que o utilizador remova o último logo depois de sair
+               do editor. */
+            window.addEventListener('atp:logos-changed', refreshDesignBtnVisibility);
+
+            if (btnDesign) {
+                btnDesign.addEventListener('click', function () {
+                    atpPzShowView('3d');
+                    if (btn3d) btn3d.classList.add('active');
+                    var logoBtn = document.getElementById('ctrl-logo2d');
+                    if (logoBtn) logoBtn.click();
                 });
             }
         })();
@@ -110,13 +192,16 @@
             }
         })();
 
-        /* Step 01 (medidas): o próprio dieline_engine.js já liga o clique de
-           #btnApply a window.ATP_DIELINE.rebuild() com validação de min/max
-           (clampedInputValue) — não duplicar aqui, só garantir que a vista
-           3D fica visível para o utilizador ver o resultado. */
+        /* Step 01 (medidas): o próprio dieline_engine.js já liga os campos
+           #iL/#iW/#iH a window.ATP_DIELINE.rebuild() com validação de
+           min/max (clampedInputValue) e debounce — não duplicar aqui, só
+           garantir que a vista 3D fica visível para o utilizador ver o
+           resultado em tempo real. */
         (function () {
-            var btnApply = document.getElementById('btnApply');
-            if (btnApply) btnApply.addEventListener('click', function () { atpPzShowView('3d'); });
+            ['iL', 'iW', 'iH'].forEach(function (id) {
+                var el = document.getElementById(id);
+                if (el) el.addEventListener('input', function () { atpPzShowView('3d'); });
+            });
         })();
 
         /* ── Step 02: material (cor) / lado (exterior vs interior+exterior)

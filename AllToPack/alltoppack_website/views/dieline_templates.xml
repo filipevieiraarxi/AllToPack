@@ -133,9 +133,6 @@
                                         </div>
                                     </div>
                                     <span id="dimError" class="atp-dim-error" style="display:none"/>
-                                    <button id="btnApply" class="atp-scard-btn mt-3 w-100">
-                                        <i class="fa fa-refresh me-1"/>Update 3D
-                                    </button>
                                     <span id="infoBlank" class="atp-scard-info mt-1"/>
                                 </div>
                             </div>
@@ -420,8 +417,8 @@
             <script src="/alltoppack_website/static/src/js/OrbitControls.js"/>
             <!-- Parser e geradores devem ser carregados antes do engine -->
             <script src="/alltoppack_website/static/src/js/dieline_parser.js?v=8.34"/>
-            <script src="/alltoppack_website/static/src/js/dieline_engine.js?v=174"/>
-            <script src="/alltoppack_website/static/src/js/dieline_logo2d.js?v=12"/>
+            <script src="/alltoppack_website/static/src/js/dieline_engine.js?v=179"/>
+            <script src="/alltoppack_website/static/src/js/dieline_logo2d.js?v=14"/>
 
             <script>
                 (function () {

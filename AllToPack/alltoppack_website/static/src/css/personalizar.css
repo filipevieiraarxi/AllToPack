@@ -385,3 +385,37 @@
         font-size: 1.5rem;
     }
 }
+
+/* ── Expansão do editor de Design (2D Logo) ──────────────────────
+   Quando a vista "2D Logo" do engine fica activa, a coluna MEDIA
+   passa a ocupar a largura total e a coluna STEPS desaparece, com
+   uma transição suave. Em telas < lg as colunas Bootstrap já
+   empilham a 100% de largura, por isso a transição só é necessária
+   a partir do breakpoint lg (ver media query abaixo). */
+@media (min-width: 992px) {
+    .atp-pz-body.atp-pz-col-media,
+    .atp-pz-col-media,
+    .atp-pz-col-steps {
+        transition: flex-basis .4s ease, max-width .4s ease,
+            opacity .3s ease, margin .3s ease;
+    }
+
+    .atp-pz-body--design .atp-pz-col-media {
+        flex: 0 0 100%;
+        max-width: 100%;
+    }
+
+    .atp-pz-body--design .atp-pz-col-steps {
+        flex: 0 0 0%;
+        max-width: 0%;
+        opacity: 0;
+        overflow: hidden;
+        pointer-events: none;
+        margin: 0;
+        padding: 0;
+    }
+}
+
+/* Sem estilo próprio: "Design" deve ficar visualmente igual a
+   "Fotografia"/"Vista 3D" — a classe .atp-pz-view-btn.active (já
+   definida acima) é que dá a cor de selecionado aos três. */

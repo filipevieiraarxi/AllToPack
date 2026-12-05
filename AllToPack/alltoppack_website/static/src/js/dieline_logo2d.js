@@ -967,6 +967,13 @@
         }
     }
 
+    /* Há pelo menos um logo em qualquer face (front ou back) — usado por
+       páginas como /personalizar para decidir se o botão "Design" deve
+       continuar visível mesmo depois de a vista voltar a 3D. */
+    function hasAnyLogos() {
+        return logos.front.length > 0 || logos.back.length > 0;
+    }
+
     /* ── Lista de logos da face activa (para a sidebar "Logos nesta face") ── */
     function getLogosSummary() {
         var list = logos[activeSide];
@@ -1088,7 +1095,17 @@
             tc.height = texH;
             var tc2 = tc.getContext('2d');
 
-            tc2.fillStyle = '#e3d3b8';
+            /* Fundo pintado com a cor ORIGINAL deste painel específico
+               (lida do próprio mesh via wallColorHexFor — paineis-tampa
+               usam COL_LID, paredes usam COL_WALL) — um canvas com fundo
+               transparente ficava preto no 3D: THREE ignora o alpha do
+               CanvasTexture sem "transparent:true" no material, e o RGB
+               de um pixel transparente é (0,0,0). Pintar a cor certa
+               evita o canal alpha por completo. */
+            var wallColor = (window.ATP_DIELINE && window.ATP_DIELINE.wallColorHexFor)
+                ? window.ATP_DIELINE.wallColorHexFor(node.key + meshSuffix)
+                : '#e2e4e7';
+            tc2.fillStyle = wallColor;
             tc2.fillRect(0, 0, texW, texH);
 
             /* Centro do logo em coords locais DESTE painel */
@@ -1244,6 +1261,7 @@
         getLogosSummary: getLogosSummary,
         selectLogoAt:    selectLogoAt,
         removeLogoAt:    removeLogoAt,
+        hasAnyLogos:     hasAnyLogos,
     };
 
     /* Boot imediato */

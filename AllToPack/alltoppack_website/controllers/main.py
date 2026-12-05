@@ -306,50 +306,298 @@ def _append_pdf_page(base_pdf_bytes, extra_pdf_bytes):
         return base_pdf_bytes
 
 
+def _build_axis_mapper(coords, dim0, other0, dim_new, other_new, tol=0.15):
+    """Constrói um mapeador piecewise old_x -> new_x para um eixo do SVG
+    planificado onde painéis de comprimento DIM0 (ex. L) e OTHER0 (ex. W)
+    alternam lado a lado (ex. tubo RSC: front(L) | right(W) | back(L) | left(W)).
+
+    Um único factor global (dim_new/dim0) aplicado a todo o eixo distorce os
+    segmentos que na verdade pertencem a OTHER0 e desalinha as juntas entre
+    painéis adjacentes (o "degrau" visível no modelo 3D ao mudar só uma
+    medida) — por isso cada segmento entre vincos consecutivos é classificado
+    e escalado pelo seu próprio factor, com a posição reconstruída de forma
+    cumulativa (nunca por multiplicação directa da coordenada antiga).
+
+    `coords`: todas as coordenadas únicas desse eixo encontradas no SVG
+    (pontos de vinco/corte — as fronteiras entre painéis).
+    Devolve (mapper_fn, factor_default, zones, ppmm) — factor_default serve de
+    fallback para outros atributos (ex. width/rx) que não sejam coordenadas de
+    posição; ppmm (pixels por mm) é exposto para quem precisa de converter um
+    valor absoluto em mm (ex. profundidade de aba) para px neste mesmo eixo.
+    """
+    bps = sorted(set(coords))
+    if len(bps) < 2 or dim0 <= 0:
+        zones = []
+        fallback = dim_new / dim0 if dim0 else 1.0
+        return (lambda x: x * fallback), fallback, zones, fallback
+
+    segs = [(bps[i], bps[i + 1]) for i in range(len(bps) - 1)]
+    # px/mm estimado a partir do maior segmento do eixo entre as duas
+    # dimensões candidatas (dim0 e other0) — a maior parede do tubo pode ser
+    # DIM0 ou OTHER0 dependendo de qual dimensão é maior nesta chamada.
+    ppmm = max(b - a for a, b in segs) / max(dim0, other0 or dim0)
+    # segmentos bem menores que a menor dimensão esperada são folgas de corte/
+    # cola, não paredes reais — nunca escalam.
+    fixed_gap_px = min(dim0, other0 or dim0) * ppmm * 0.3
+
+    table = [(bps[0], bps[0])]
+    cum_new = bps[0]
+    zones = []  # (a_old, b_old, kind) kind: 'dim' | 'other' | 'fixed' — exposto
+    # para quem precisa de saber, por coordenada do OUTRO eixo, se um ponto
+    # cai numa zona "dim" (ex. L) ou "other" (ex. W) — usado por
+    # _build_y_mapper para dar à profundidade de cada aba o factor cruzado
+    # certo (aba sob parede L escala por W, aba sob parede W escala por L).
+    for a, b in segs:
+        width = b - a
+        if width <= fixed_gap_px:
+            factor, kind = 1.0, 'fixed'
+        elif abs(width - dim0 * ppmm) <= dim0 * ppmm * tol:
+            factor, kind = (dim_new / dim0), 'dim'
+        elif other0 > 0 and abs(width - other0 * ppmm) <= other0 * ppmm * tol:
+            factor, kind = ((other_new / other0) if other0 else 1.0), 'other'
+        else:
+            factor, kind = 1.0, 'fixed'  # segmento não reconhecido: não arriscar distorcer
+        cum_new += width * factor
+        table.append((b, cum_new))
+        zones.append((a, b, kind))
+
+    def mapper(x):
+        for i in range(len(table) - 1):
+            a_old, a_new = table[i]
+            b_old, b_new = table[i + 1]
+            if a_old <= x <= b_old or i == len(table) - 2:
+                if b_old == a_old:
+                    return a_new
+                t = (x - a_old) / (b_old - a_old)
+                return a_new + t * (b_new - a_new)
+        return x
+
+    return mapper, (dim_new / dim0), zones, ppmm
+
+
+def _build_y_mapper(y_coords, x_zones, x_ppmm, L0, W0, H0, L, W, H, tol=0.08):
+    """Constrói o mapeador (x, y) -> new_y para o eixo vertical do SVG
+    planificado (tubo RSC): 3 zonas sempre na mesma ordem — aba de topo,
+    parede (altura H), aba de fundo.
+
+    A parede (zona central) tem altura H e escala por sy=H/H0, sempre.
+
+    A profundidade de uma aba de topo/fundo depende de qual parede a
+    sustenta: sob uma parede L (front/back) escala por sw=W/W0 (cobre a
+    face de largura W, factor RELATIVO ao desenho original — já validado
+    como correcto). Sob uma parede W (left/right) o alvo é L0/2 - GAP, onde
+    GAP é a folga absoluta (em mm) entre as duas abas opostas NO PRÓPRIO
+    DESENHO ORIGINAL: o gerador desenha essa aba mais curta que o "encaixe
+    perfeito" L0/2 de propósito (folga de montagem/tolerância de fábrica —
+    medido no SVG real do produto 45: profundidade desenhada ~42mm em vez
+    dos 60mm de L0=120/2, uma folga de ~35.8mm entre as duas abas opostas).
+    Um factor relativo simples sobre esse valor já errado (sl=L/L0) nunca
+    chegaria perto do alvo físico; mas um alvo absoluto L/2 PURO (sem
+    manter o GAP) fecha essa folga por completo, o que também está errado
+    — a folga é intencional e deve manter-se, só escalando com L (cresce/
+    encolhe proporcionalmente, nunca desaparece). Por isso o alvo é sempre
+    (L - GAP) / 2, com GAP medido automaticamente a partir do próprio SVG
+    (L0 - 2*depth_old_mm), nunca um valor fixo no código.
+
+    A classificação de qual zona X cada ponto (x,y) do eixo Y está "por
+    baixo" já vem calculada por _build_axis_mapper em `x_zones`: lista de
+    (a_old, b_old, kind) com kind 'dim' (parede L) / 'other' (parede W) /
+    'fixed' (folga de corte/cola, muito estreita, ~1mm). O corte entre
+    zonas 'dim'/'other' adjacentes usa o PONTO MÉDIO da zona 'fixed' entre
+    elas — simples, sem interpolação contínua — porque essas folgas são
+    estreitas e normalmente não têm arestas diagonais relevantes a
+    atravessá-las nesta direcção.
+
+    As 2 fronteiras entre as 3 zonas Y (topo/parede/fundo) são localizadas
+    estruturalmente (as maiores transições a partir de cada ponta do eixo),
+    não por comparação a H0/W0 em valor absoluto — o desenho CAD real pode
+    ter escalas X/Y distintas. Pequenos saltos internos à zona central
+    (bisel/corte da aba de cola) ficam agrupados nela e escalam com sy.
+    """
+    bps = sorted(set(y_coords))
+    sy_fallback = H / H0 if H0 else 1.0
+    if len(bps) < 4 or H0 <= 0:
+        return (lambda x, y: y * sy_fallback)
+
+    segs = [(bps[i], bps[i + 1]) for i in range(len(bps) - 1)]
+    widths = [b - a for a, b in segs]
+    total = bps[-1] - bps[0]
+    big_threshold = total * 0.08
+
+    i = 0
+    while i < len(widths) and widths[i] < big_threshold:
+        i += 1
+    j = len(widths) - 1
+    while j >= 0 and widths[j] < big_threshold:
+        j -= 1
+
+    if i >= len(widths) or j < 0 or i > j:
+        # Sem 3 zonas claras (ex. caixa sem abas de topo/fundo distintas):
+        # mantém o comportamento simples anterior.
+        return (lambda x, y: y * sy_fallback)
+
+    top_end = bps[i + 1]
+    bot_start = bps[j]
+    sy = H / H0
+
+    # Profundidade original (típica) da aba, medida no próprio desenho:
+    # usa só o segmento GRANDE identificado por i/j (widths[i] a partir do
+    # topo, widths[j] a partir do fundo) — não (top_end - bps[0]), que
+    # inclui também os pequenos segmentos de margem/corte diagonal da
+    # ponta da aba (ex. 64.35px do canto), inflacionando a base de
+    # referência e fazendo o alvo absoluto ficar sempre abaixo do correcto
+    # (medido: 55.8mm em vez de 60.0mm exactos quando L0=120).
+    depth_old_typical = (widths[i] + widths[j]) / 2.0
+    if depth_old_typical <= 0:
+        depth_old_typical = 1.0
+    depth_old_mm = (depth_old_typical / x_ppmm) if x_ppmm else 0.0
+
+    # GAP absoluto (em mm) entre as duas abas opostas no desenho original,
+    # para cada tipo de parede que as sustenta — medido directamente do
+    # SVG, nunca hardcoded. O gerador desenha as duas abas com a MESMA
+    # profundidade (T=W0/2), por isso:
+    #  - aba sob parede W (cobre face L): gap_l_mm = L0 - 2*depth_old_mm
+    #  - aba sob parede L (cobre face W): gap_w_mm = W0 - 2*depth_old_mm
+    # Um gap positivo é folga (abas mais curtas que o encaixe perfeito);
+    # negativo é sobreposição intencional (margem de cola/fecho hermético,
+    # normal em dielines reais — ex. ~2.4mm medido no produto 45). Em
+    # ambos os casos o valor absoluto é preservado ao escalar: cresce/
+    # encolhe com a dimensão, nunca desaparece nem é amplificado
+    # proporcionalmente (o bug anterior, ao usar sw=W/W0 relativo,
+    # amplificava essa sobreposição original até as abas colidirem
+    # visivelmente para W grande).
+    gap_l_mm = L0 - 2.0 * depth_old_mm
+    gap_w_mm = W0 - 2.0 * depth_old_mm
+    target_l_mm = (W - gap_w_mm) / 2.0   # aba sob parede L, cobre face W
+    target_w_mm = (L - gap_l_mm) / 2.0   # aba sob parede W, cobre face L
+    sw_abs = (target_l_mm * x_ppmm) / depth_old_typical if x_ppmm else (W / W0 if W0 else 1.0)
+    sl_abs = (target_w_mm * x_ppmm) / depth_old_typical if x_ppmm else 1.0
+
+    mid_h_old = bot_start - top_end
+    mid_h_new = mid_h_old * sy
+    top_end_new = top_end  # a fronteira de cima não se desloca verticalmente
+    bot_start_new = top_end_new + mid_h_new
+
+    def aba_factor_at(x):
+        for idx, (a, b, kind) in enumerate(x_zones):
+            if a <= x <= b:
+                if kind == 'dim':
+                    return sw_abs
+                if kind == 'other':
+                    return sl_abs
+                # 'fixed': usar o corte no ponto médio da zona, decidido
+                # pela classificação não-fixed mais próxima de cada lado.
+                left_kind = next((k for _, _, k in reversed(x_zones[:idx]) if k != 'fixed'), None)
+                right_kind = next((k for _, _, k in x_zones[idx + 1:] if k != 'fixed'), None)
+                mid = (a + b) / 2.0
+                chosen = left_kind if x <= mid else right_kind
+                chosen = chosen or left_kind or right_kind
+                return sw_abs if chosen == 'dim' else (sl_abs if chosen == 'other' else sw_abs)
+        return sw_abs
+
+    def mapper(x, y):
+        aba_factor = aba_factor_at(x)
+        if y <= top_end:
+            depth_old = top_end - y
+            return top_end_new - depth_old * aba_factor
+        elif y >= bot_start:
+            depth_old = y - bot_start
+            return bot_start_new + depth_old * aba_factor
+        else:
+            t = y - top_end
+            return top_end_new + t * sy
+
+    return mapper
+
+
 def _scale_dieline_svg(svg_text, L0, W0, H0, L, W, H):
     """Escala o SVG do dieline de (L0,W0,H0) para (L,W,H).
 
     Estratégia:
-    - scaleX = L / L0  (eixo horizontal do SVG = comprimento L)
-    - scaleY = H / H0  (eixo vertical do SVG = altura H)
-    - W não afecta a geometria 2D do dieline (é a profundidade da caixa)
-      mas as cotas verdes que representam W são actualizadas pelo factor W/W0.
+    - eixo X: o SVG planificado tem painéis de comprimento L e W lado a lado
+      (ex. tubo RSC: front(L) | right(W) | back(L) | left(W), mais abas).
+      Um factor global sx=L/L0 distorceria os painéis de largura W e
+      desalinharia as juntas — por isso o eixo X usa um mapeador piecewise
+      (_build_axis_mapper) que escala cada painel pelo seu próprio eixo
+      (L ou W) e mantém as juntas coincidentes.
+    - eixo Y: o SVG tem 3 zonas verticais — aba de topo, parede (altura H),
+      aba de fundo. A parede (zona central) escala por sy=H/H0. A
+      profundidade de cada aba depende de qual parede a sustenta: sob uma
+      parede L (front/back) escala por sw=W/W0 (cobre a face de largura W);
+      sob uma parede W (left/right) escala por sl=L/L0, ficando FIXA quando
+      só W muda (cobre a face de largura L, que não mudou) — ver
+      _build_y_mapper. Usar sw para as duas (bug anterior) fazia as abas
+      sob paredes W crescerem com W ao ponto de ficarem tão profundas como
+      as abas sob L (confirmado no browser via window.ATP_DIELINE.getGeo()).
+    - W não afecta a largura do SVG onde é L mas afecta os painéis W (eixo X,
+      via mapeador) e as abas (eixo Y, via a mesma classificação de zonas X),
+      e as cotas verdes que representam W são actualizadas pelo factor W/W0.
 
-    Todas as coordenadas numéricas nos atributos de posição são escaladas.
     Os textos verdes (<tspan> dentro de <text fill:rgb(0,128,0)>) são
     actualizados com os novos valores em mm.
     """
     if not svg_text or L0 <= 0 or H0 <= 0:
         return svg_text
 
-    sx = L / L0  # factor X
-    sy = H / H0  # factor Y
+    sy = H / H0  # factor Y de fallback (height/rx, ver nota acima)
     sw = W / W0 if W0 > 0 else 1.0  # factor W (para cotas verdes de W)
 
+    # Recolher todas as coordenadas X/Y existentes no SVG para construir os
+    # mapeadores piecewise de cada eixo (painéis L vs W em X; aba vs parede em Y).
+    x_coords = [float(v) for v in re.findall(r'\b(?:x1|x2|x|cx)="(-?[0-9]+(?:\.[0-9]+)?)"', svg_text)]
+    mapx, sx_fallback, x_zones, x_ppmm = _build_axis_mapper(x_coords, L0, W0, L, W)
+    y_coords = [float(v) for v in re.findall(r'\b(?:y1|y2|y|cy)="(-?[0-9]+(?:\.[0-9]+)?)"', svg_text)]
+    mapy = _build_y_mapper(y_coords, x_zones, x_ppmm, L0, W0, H0, L, W, H)
+
     # ── 1. Escalar atributos de coordenadas ──────────────────────────
-    # Atributos de posição simples (x, y, x1, y1, x2, y2, width, height, cx, cy, rx, ry)
-    def scale_attr(m):
-        attr = m.group(1)
-        val  = float(m.group(2))
-        if attr in ('x', 'x1', 'x2', 'cx', 'rx', 'width'):
-            val *= sx
-        else:
-            val *= sy
-        return '%s="%g"' % (attr, val)
+    # O mapeamento de y depende do x do MESMO ponto (a profundidade de uma
+    # aba depende de qual parede — L ou W — está por baixo dela).
+    def scale_tag_coords(tag_text):
+        pairs = [('x1', 'y1'), ('x2', 'y2'), ('x', 'y'), ('cx', 'cy')]
+        attr_re = r'\b%s="(-?[0-9]+(?:\.[0-9]+)?)"'
 
-    svg = re.sub(
-        r'\b(x1|y1|x2|y2|cx|cy|rx|ry|width|height|x|y)="(-?[0-9]+(?:\.[0-9]+)?)"',
-        scale_attr,
-        svg_text,
-    )
+        def get(attr):
+            mm = re.search(attr_re % attr, tag_text)
+            return float(mm.group(1)) if mm else None
 
-    # viewBox
+        new_vals = {}
+        for xa, ya in pairs:
+            xv, yv = get(xa), get(ya)
+            if xv is None or yv is None:
+                continue
+            new_vals[xa] = mapx(xv)
+            new_vals[ya] = mapy(xv, yv)
+
+        def repl_attr(m):
+            attr = m.group(1)
+            val = float(m.group(2))
+            if attr in new_vals:
+                val = new_vals[attr]
+            elif attr == 'rx':
+                val *= sx_fallback
+            elif attr == 'ry':
+                val *= sy
+            elif attr == 'width':
+                val *= sx_fallback
+            elif attr == 'height':
+                val *= sy
+            return '%s="%g"' % (attr, val)
+
+        return re.sub(
+            r'\b(x1|y1|x2|y2|cx|cy|rx|ry|width|height|x|y)="(-?[0-9]+(?:\.[0-9]+)?)"',
+            repl_attr,
+            tag_text,
+        )
+
+    svg = re.sub(r'<(?:line|rect|circle|ellipse)\b[^>]*/?>', lambda m: scale_tag_coords(m.group(0)), svg_text)
+
+    # viewBox — fallback simples (não é um ponto de painel específico)
     def scale_vb(m):
         parts = m.group(1).split()
         if len(parts) == 4:
-            parts[0] = '%g' % (float(parts[0]) * sx)
-            parts[1] = '%g' % (float(parts[1]) * sy)
-            parts[2] = '%g' % (float(parts[2]) * sx)
+            parts[0] = '%g' % mapx(float(parts[0]))
+            parts[1] = '%g' % mapy(float(parts[0]), float(parts[1]))
+            parts[2] = '%g' % (float(parts[2]) * sx_fallback)
             parts[3] = '%g' % (float(parts[3]) * sy)
         return 'viewBox="%s"' % ' '.join(parts)
     svg = re.sub(r'viewBox="([^"]+)"', scale_vb, svg)
@@ -360,16 +608,18 @@ def _scale_dieline_svg(svg_text, L0, W0, H0, L, W, H):
         if len(vals) == 6:
             try:
                 a, b, c, d, e, f = [float(v) for v in vals]
-                e *= sx
-                f *= sy
+                new_e = mapx(e)
+                new_f = mapy(e, f)
                 return 'transform="matrix(%s)"' % ' '.join(
-                    '%g' % v for v in [a, b, c, d, e, f])
+                    '%g' % v for v in [a, b, c, d, new_e, new_f])
             except ValueError:
                 pass
         return m.group(0)
     svg = re.sub(r'transform="matrix\(([^)]+)\)"', scale_matrix, svg)
 
     # <path d="..."> — escalar comandos M, L, H, V, A, C, S, Q, T
+    # (usa sx_fallback, não o mapeador piecewise: paths livres não se prestam
+    # a segmentação por painel; mantém o comportamento anterior para eles)
     def scale_path(m):
         d = m.group(1)
         out = []
@@ -386,32 +636,32 @@ def _scale_dieline_svg(svg_text, L0, W0, H0, L, W, H):
                 while i < len(tokens) and not re.match(r'^[A-Za-z]$', tokens[i]):
                     c_low = cmd.lower()
                     if c_low == 'h':
-                        out.append('%g' % (float(tokens[i]) * sx))
+                        out.append('%g' % (float(tokens[i]) * sx_fallback))
                         i += 1
                     elif c_low == 'v':
                         out.append('%g' % (float(tokens[i]) * sy))
                         i += 1
                     elif c_low in ('m', 'l', 't'):
-                        out.append('%g' % (float(tokens[i]) * sx)); i += 1
+                        out.append('%g' % (float(tokens[i]) * sx_fallback)); i += 1
                         if i < len(tokens) and not re.match(r'^[A-Za-z]$', tokens[i]):
                             out.append('%g' % (float(tokens[i]) * sy)); i += 1
                     elif c_low in ('s', 'q'):
-                        out.append('%g' % (float(tokens[i]) * sx)); i += 1
+                        out.append('%g' % (float(tokens[i]) * sx_fallback)); i += 1
                         if i < len(tokens): out.append('%g' % (float(tokens[i]) * sy)); i += 1
-                        if i < len(tokens): out.append('%g' % (float(tokens[i]) * sx)); i += 1
+                        if i < len(tokens): out.append('%g' % (float(tokens[i]) * sx_fallback)); i += 1
                         if i < len(tokens): out.append('%g' % (float(tokens[i]) * sy)); i += 1
                     elif c_low == 'c':
                         for _ in range(3):
-                            if i < len(tokens): out.append('%g' % (float(tokens[i]) * sx)); i += 1
+                            if i < len(tokens): out.append('%g' % (float(tokens[i]) * sx_fallback)); i += 1
                             if i < len(tokens): out.append('%g' % (float(tokens[i]) * sy)); i += 1
                     elif c_low == 'a':
                         # rx ry x-rot large-arc sweep dx dy
-                        if i < len(tokens): out.append('%g' % (float(tokens[i]) * sx)); i += 1  # rx
+                        if i < len(tokens): out.append('%g' % (float(tokens[i]) * sx_fallback)); i += 1  # rx
                         if i < len(tokens): out.append('%g' % (float(tokens[i]) * sy)); i += 1  # ry
                         if i < len(tokens): out.append(tokens[i]); i += 1   # x-rotation
                         if i < len(tokens): out.append(tokens[i]); i += 1   # large-arc
                         if i < len(tokens): out.append(tokens[i]); i += 1   # sweep
-                        if i < len(tokens): out.append('%g' % (float(tokens[i]) * sx)); i += 1  # x
+                        if i < len(tokens): out.append('%g' % (float(tokens[i]) * sx_fallback)); i += 1  # x
                         if i < len(tokens): out.append('%g' % (float(tokens[i]) * sy)); i += 1  # y
                     elif c_low == 'z':
                         break
@@ -445,37 +695,56 @@ def _scale_dieline_svg(svg_text, L0, W0, H0, L, W, H):
             return full_text
         is_vert = bool(re.search(r'matrix\s*\(\s*0[\s,]', attrs))
 
-        def replace_tspan(tm):
-            try:
-                orig = float(tm.group(1))
-            except ValueError:
-                return tm.group(0)
-            if is_vert:
-                # eixo Y: pode ser H ou W dependendo do valor
-                # se orig ≈ W0 → factor sw, senão sy
-                factor = sw if abs(orig - W0) < max(W0 * 0.15, 5) else sy
-            else:
-                # eixo X: pode ser L ou W
-                factor = sw if abs(orig - W0) < max(W0 * 0.15, 5) else sx
-            new_val = orig * factor
-            # arredondar: se o resultado é inteiro, mostrar sem decimais
-            if abs(new_val - round(new_val)) < 0.05:
-                new_val_str = '%d.0' % round(new_val)
-            else:
-                new_val_str = '%.1f' % new_val
-            return '<tspan%s>%s</tspan>' % (tm.group(0)[6:tm.group(0).index('>')], new_val_str)
-
         new_body = re.sub(
             r'<tspan([^>]*)>([0-9]+\.?[0-9]*)</tspan>',
             lambda tm: '<tspan%s>%s</tspan>' % (
                 tm.group(1),
-                _scale_dim_value(float(tm.group(2)), is_vert, L0, W0, H0, sx, sy, sw)
+                _scale_dim_value(float(tm.group(2)), is_vert, L0, W0, H0, sx_fallback, sy, sw)
             ),
             body,
         )
         return '<text%s>%s</text>' % (attrs, new_body)
 
     svg = re.sub(r'<text(\b[^>]*)>(.*?)</text>', update_green_tspan, svg, flags=re.DOTALL)
+
+    # ── 3. Compensar coordenadas Y negativas ────────────────────────
+    # As abas sob parede L e sob parede W agora escalam por factores
+    # diferentes (sw vs sl) e já não partilham necessariamente a mesma
+    # linha externa — a aba mais profunda pode ultrapassar a margem
+    # original do desenho e sair com y negativo. Desloca todo o SVG para
+    # baixo o suficiente para repor a menor coordenada Y dentro da área
+    # visível (um deslocamento global de origem: não distorce proporções,
+    # só reposiciona o desenho — a moldura externa pode ficar ligeiramente
+    # irregular, aceite como trade-off pelo utilizador).
+    all_y = [float(v) for v in re.findall(r'\b(?:y1|y2|y|cy)="(-?[0-9]+(?:\.[0-9]+)?)"', svg)]
+    min_y = min(all_y) if all_y else 0.0
+    dy = -min_y if min_y < 0 else 0.0
+    if dy:
+        def shift_y(m):
+            return '%s="%g"' % (m.group(1), float(m.group(2)) + dy)
+        svg = re.sub(r'\b(y1|y2|y|cy)="(-?[0-9]+(?:\.[0-9]+)?)"', shift_y, svg)
+
+        def shift_vb(m):
+            parts = m.group(1).split()
+            if len(parts) == 4:
+                parts[1] = '%g' % (float(parts[1]) + dy)
+            return 'viewBox="%s"' % ' '.join(parts)
+        svg = re.sub(r'viewBox="([^"]+)"', shift_vb, svg)
+
+    # O atributo height do <svg> raiz nunca reflectiu o conteúdo real (nem
+    # antes desta correcção) — recalcula-o a partir do max_y real das
+    # coordenadas já transformadas (+ dy do shift acima), para a moldura
+    # visível não cortar nenhuma aba.
+    all_y_final = [float(v) for v in re.findall(r'\b(?:y1|y2|y|cy)="(-?[0-9]+(?:\.[0-9]+)?)"', svg)]
+    if all_y_final:
+        new_height = max(all_y_final)
+
+        def set_svg_height(m):
+            return '%sheight="%g"' % (m.group(1), new_height)
+        svg = re.sub(
+            r'(<svg\b[^>]*?)\bheight="[0-9]+(?:\.[0-9]+)?"',
+            set_svg_height, svg, count=1,
+        )
 
     return svg
 
@@ -612,6 +881,32 @@ class DielineController(http.Controller):
             ('Content-Length', str(len(data))),
             ('Cache-Control', 'no-cache'),
         ])
+
+    @http.route('/dieline/svg/scaled', type='json', auth='public', methods=['POST'])
+    def dieline_svg_scaled(self, product_id, box_l, box_w, box_h, **kwargs):
+        """Devolve o SVG do dieline escalado para L/W/H pedidos, para o
+        configurador 3D reconstruir o modelo ao vivo quando o utilizador
+        muda as medidas (ver dieline_engine.js: rebuild())."""
+        product = request.env['product.template'].sudo().browse(int(product_id))
+        if not product.exists() or not product.box_dieline_svg:
+            return {'error': 'not_found'}
+        try:
+            raw = base64.b64decode(product.box_dieline_svg).decode('utf-8')
+        except (ValueError, TypeError):
+            return {'error': 'not_found'}
+
+        L0, W0, H0 = product.box_l, product.box_w, product.box_h
+        try:
+            L, W, H = float(box_l), float(box_w), float(box_h)
+        except (TypeError, ValueError):
+            return {'error': 'invalid_dims'}
+        if L <= 0 or W <= 0 or H <= 0:
+            return {'error': 'invalid_dims'}
+
+        svg_text = raw
+        if L0 and W0 and H0 and (L != L0 or W != W0 or H != H0):
+            svg_text = _scale_dieline_svg(raw, L0, W0, H0, L, W, H)
+        return {'svg': svg_text}
 
     @http.route('/dieline/artwork/save', type='json', auth='user', methods=['POST'])
     def save_artwork(self, product_id, artwork, **kwargs):
