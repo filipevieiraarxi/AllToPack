@@ -16,3 +16,18 @@ __pycache__/
 
 # Config local do Odoo (addons_path é específico da máquina/projeto)
 odoo18.conf
+alltopack.conf
+
+# Este repo serve apenas o módulo AllToPack — tudo o resto nesta pasta
+# são outros projetos/clientes (Odoo core, server-vangest, JOSENEVES, etc.)
+# e nunca devem ser rastreados aqui.
+/odoo/
+/server-vangest/
+/server-patrick-thompson/
+/enterprise/
+/JOSENEVES/
+/JOSENEVES-jn-logistica/
+/JOSENEVES-staging2/
+/JnevesMaster/
+/Galp Solar/
+*.zip
