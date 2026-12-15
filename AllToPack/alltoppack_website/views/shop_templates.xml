@@ -149,9 +149,9 @@
 
         <!-- Adiciona data attributes ao form para o BoxFinder JS filtrar -->
         <xpath expr="//form[hasclass('oe_product_cart')]" position="attributes">
-            <attribute name="t-att-data-box-l">product.box_l or 0</attribute>
-            <attribute name="t-att-data-box-w">product.box_w or 0</attribute>
-            <attribute name="t-att-data-box-h">product.box_h or 0</attribute>
+            <attribute name="t-att-data-box-l">product._atp_dims()[0]</attribute>
+            <attribute name="t-att-data-box-w">product._atp_dims()[1]</attribute>
+            <attribute name="t-att-data-box-h">product._atp_dims()[2]</attribute>
             <attribute name="t-att-data-box-type">product.box_type or ''</attribute>
         </xpath>
 

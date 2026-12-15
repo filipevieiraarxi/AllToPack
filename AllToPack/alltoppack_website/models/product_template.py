@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+import re
+
 from odoo import fields, models
 
 
@@ -67,6 +69,26 @@ class ProductTemplate(models.Model):
         help='Imagem exibida no card do produto quando o cursor está por cima.',
     )
     card_image_hover_fname = fields.Char(string='Nome ficheiro imagem hover')
+
+    def _atp_dims(self):
+        """Devolve (L, W, H) em mm como float.
+
+        NOTA (ambiente local vs. cliente): aqui lê box_l/box_w/box_h (Float,
+        só existem neste ambiente de dev). No ambiente do cliente (JOSENEVES)
+        este módulo não existe — lá, as dimensões vêm dos campos nativos
+        length/width/height, que colidem com os campos Char do módulo
+        jn_new_products: conforme a ordem de carregamento dos módulos chegam
+        como str (ex.: '300', '300,5', '300 mm', '') ou como float. Ao
+        commitar para o cliente, trocar self.box_l/box_w/box_h por
+        self.length/self.width/self.height — o parse abaixo mantém-se igual.
+        Texto sem número dá 0.0."""
+        self.ensure_one()
+        def to_float(value):
+            if isinstance(value, (int, float)):
+                return float(value)
+            match = re.search(r'\d+(?:[.,]\d+)?', value or '')
+            return float(match.group().replace(',', '.')) if match else 0.0
+        return tuple(to_float(v) for v in (self.box_l, self.box_w, self.box_h))
 
     def action_open_dieline_3d(self):
         self.ensure_one()

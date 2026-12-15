@@ -510,10 +510,141 @@ def _build_y_mapper(y_coords, x_zones, x_ppmm, L0, W0, H0, L, W, H, tol=0.08):
     return mapper
 
 
-def _scale_dieline_svg(svg_text, L0, W0, H0, L, W, H):
+def _scale_dieline_svg_uniform(svg_text, L0, W0, H0, L, W, H):
+    """Escala simples (sx/sy globais) para qualquer box_type que não seja o
+    RSC — ver nota em _scale_dieline_svg sobre porque a lógica piecewise
+    (pensada só para o layout de painéis do tubo RSC/FEFCO_0201) parte
+    outros tipos de caixa (abas na posição errada, painéis colapsados).
+    Aqui escala-se tudo uniformemente por eixo: não fica geometricamente
+    perfeito (juntas/abas podem não alinhar ao pixel), mas nunca distorce
+    nem colapsa painéis — é um fallback seguro até haver mapeadores
+    dedicados por tipo FEFCO.
+    """
+    if not svg_text or L0 <= 0 or H0 <= 0 or W0 <= 0:
+        return svg_text
+
+    sx = L / L0
+    sy = H / H0
+    sw = W / W0
+
+    def scale_tag_coords(tag_text):
+        def repl_attr(m):
+            attr, val = m.group(1), float(m.group(2))
+            if attr in ('x1', 'x2', 'x', 'cx', 'rx', 'width'):
+                val *= sx
+            elif attr in ('y1', 'y2', 'y', 'cy', 'ry', 'height'):
+                val *= sy
+            return '%s="%g"' % (attr, val)
+        return re.sub(
+            r'\b(x1|y1|x2|y2|cx|cy|rx|ry|width|height|x|y)="(-?[0-9]+(?:\.[0-9]+)?)"',
+            repl_attr, tag_text,
+        )
+    svg = re.sub(r'<(?:line|rect|circle|ellipse)\b[^>]*/?>', lambda m: scale_tag_coords(m.group(0)), svg_text)
+
+    def scale_vb(m):
+        parts = m.group(1).split()
+        if len(parts) == 4:
+            parts[0] = '%g' % (float(parts[0]) * sx)
+            parts[1] = '%g' % (float(parts[1]) * sy)
+            parts[2] = '%g' % (float(parts[2]) * sx)
+            parts[3] = '%g' % (float(parts[3]) * sy)
+        return 'viewBox="%s"' % ' '.join(parts)
+    svg = re.sub(r'viewBox="([^"]+)"', scale_vb, svg)
+
+    def scale_matrix(m):
+        vals = m.group(1).split()
+        if len(vals) == 6:
+            try:
+                a, b, c, d, e, f = [float(v) for v in vals]
+                return 'transform="matrix(%s)"' % ' '.join(
+                    '%g' % v for v in [a, b, c, d, e * sx, f * sy])
+            except ValueError:
+                pass
+        return m.group(0)
+    svg = re.sub(r'transform="matrix\(([^)]+)\)"', scale_matrix, svg)
+
+    def scale_path(m):
+        d = m.group(1)
+        out = []
+        tokens = re.findall(
+            r'[MmLlHhVvAaZzCcSsQqTt]|[-+]?[0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?', d)
+        i = 0
+        while i < len(tokens):
+            tok = tokens[i]
+            if re.match(r'^[A-Za-z]$', tok):
+                cmd = tok
+                out.append(cmd)
+                i += 1
+                while i < len(tokens) and not re.match(r'^[A-Za-z]$', tokens[i]):
+                    c_low = cmd.lower()
+                    if c_low == 'h':
+                        out.append('%g' % (float(tokens[i]) * sx)); i += 1
+                    elif c_low == 'v':
+                        out.append('%g' % (float(tokens[i]) * sy)); i += 1
+                    elif c_low in ('m', 'l', 't'):
+                        out.append('%g' % (float(tokens[i]) * sx)); i += 1
+                        if i < len(tokens) and not re.match(r'^[A-Za-z]$', tokens[i]):
+                            out.append('%g' % (float(tokens[i]) * sy)); i += 1
+                    elif c_low in ('s', 'q'):
+                        out.append('%g' % (float(tokens[i]) * sx)); i += 1
+                        if i < len(tokens): out.append('%g' % (float(tokens[i]) * sy)); i += 1
+                        if i < len(tokens): out.append('%g' % (float(tokens[i]) * sx)); i += 1
+                        if i < len(tokens): out.append('%g' % (float(tokens[i]) * sy)); i += 1
+                    elif c_low == 'c':
+                        for _ in range(3):
+                            if i < len(tokens): out.append('%g' % (float(tokens[i]) * sx)); i += 1
+                            if i < len(tokens): out.append('%g' % (float(tokens[i]) * sy)); i += 1
+                    elif c_low == 'a':
+                        if i < len(tokens): out.append('%g' % (float(tokens[i]) * sx)); i += 1  # rx
+                        if i < len(tokens): out.append('%g' % (float(tokens[i]) * sy)); i += 1  # ry
+                        if i < len(tokens): out.append(tokens[i]); i += 1   # x-rotation
+                        if i < len(tokens): out.append(tokens[i]); i += 1   # large-arc
+                        if i < len(tokens): out.append(tokens[i]); i += 1   # sweep
+                        if i < len(tokens): out.append('%g' % (float(tokens[i]) * sx)); i += 1  # x
+                        if i < len(tokens): out.append('%g' % (float(tokens[i]) * sy)); i += 1  # y
+                    elif c_low == 'z':
+                        break
+                    else:
+                        out.append(tokens[i]); i += 1
+            else:
+                out.append(tok); i += 1
+        return 'd="%s"' % ' '.join(out)
+    svg = re.sub(r'\bd="([^"]+)"', scale_path, svg)
+
+    def update_green_tspan(m):
+        full_text = m.group(0)
+        attrs = m.group(1)
+        body = m.group(2)
+        if 'rgb(0,128,0)' not in full_text:
+            return full_text
+        is_vert = bool(re.search(r'matrix\s*\(\s*0[\s,]', attrs))
+        new_body = re.sub(
+            r'<tspan([^>]*)>([0-9]+\.?[0-9]*)</tspan>',
+            lambda tm: '<tspan%s>%s</tspan>' % (
+                tm.group(1),
+                _scale_dim_value(float(tm.group(2)), is_vert, L0, W0, H0, sx, sy, sw)
+            ),
+            body,
+        )
+        return '<text%s>%s</text>' % (attrs, new_body)
+    svg = re.sub(r'<text(\b[^>]*)>(.*?)</text>', update_green_tspan, svg, flags=re.DOTALL)
+
+    return svg
+
+
+def _scale_dieline_svg(svg_text, L0, W0, H0, L, W, H, box_type=None):
     """Escala o SVG do dieline de (L0,W0,H0) para (L,W,H).
 
-    Estratégia:
+    IMPORTANTE: a estratégia piecewise abaixo (mapeadores por eixo) só está
+    validada para box_type == 'FEFCO_0201' (RSC) — ela assume um layout de
+    painéis específico desse tipo (ver docstrings de _build_axis_mapper e
+    _build_y_mapper: tubo front(L)|right(W)|back(L)|left(W) e exactamente 3
+    zonas verticais aba-parede-aba). Para qualquer outro box_type, essas
+    heurísticas classificam mal as zonas e distorcem/colapsam painéis que
+    não existem nesse layout — por isso aqui despacha-se para um fallback
+    de escala uniforme (_scale_dieline_svg_uniform) nesses casos.
+
+    Estratégia (apenas para FEFCO_0201):
     - eixo X: o SVG planificado tem painéis de comprimento L e W lado a lado
       (ex. tubo RSC: front(L) | right(W) | back(L) | left(W), mais abas).
       Um factor global sx=L/L0 distorceria os painéis de largura W e
@@ -538,6 +669,9 @@ def _scale_dieline_svg(svg_text, L0, W0, H0, L, W, H):
     """
     if not svg_text or L0 <= 0 or H0 <= 0:
         return svg_text
+
+    if box_type != 'FEFCO_0201':
+        return _scale_dieline_svg_uniform(svg_text, L0, W0, H0, L, W, H)
 
     sy = H / H0  # factor Y de fallback (height/rx, ver nota acima)
     sw = W / W0 if W0 > 0 else 1.0  # factor W (para cotas verdes de W)
@@ -895,7 +1029,7 @@ class DielineController(http.Controller):
         except (ValueError, TypeError):
             return {'error': 'not_found'}
 
-        L0, W0, H0 = product.box_l, product.box_w, product.box_h
+        L0, W0, H0 = product._atp_dims()
         try:
             L, W, H = float(box_l), float(box_w), float(box_h)
         except (TypeError, ValueError):
@@ -905,7 +1039,7 @@ class DielineController(http.Controller):
 
         svg_text = raw
         if L0 and W0 and H0 and (L != L0 or W != W0 or H != H0):
-            svg_text = _scale_dieline_svg(raw, L0, W0, H0, L, W, H)
+            svg_text = _scale_dieline_svg(raw, L0, W0, H0, L, W, H, box_type=product.box_type)
         return {'svg': svg_text}
 
     @http.route('/dieline/artwork/save', type='json', auth='user', methods=['POST'])
@@ -951,10 +1085,11 @@ class DielineController(http.Controller):
                 try:
                     raw = base64.b64decode(product.box_dieline_svg)
                     svg_text = raw.decode('utf-8', errors='replace')
-                    L0 = product.box_l or L
-                    W0 = product.box_w or W
-                    H0 = product.box_h or H
-                    scaled = _scale_dieline_svg(svg_text, L0, W0, H0, L, W, H)
+                    pL, pW, pH = product._atp_dims()
+                    L0 = pL or L
+                    W0 = pW or W
+                    H0 = pH or H
+                    scaled = _scale_dieline_svg(svg_text, L0, W0, H0, L, W, H, box_type=product.box_type)
                     scaled_svg_b64 = base64.b64encode(scaled.encode('utf-8')).decode('ascii')
                 except Exception:
                     pass
@@ -1048,11 +1183,12 @@ class DielineController(http.Controller):
                         raw = None
                 raw = raw or raw_bytes.decode('utf-8', errors='replace')
                 prod = rec.product_id
-                L0 = prod.box_l or rec.box_l
-                W0 = prod.box_w or rec.box_w
-                H0 = prod.box_h or rec.box_h
+                pL, pW, pH = prod._atp_dims()
+                L0 = pL or rec.box_l
+                W0 = pW or rec.box_w
+                H0 = pH or rec.box_h
                 if (rec.box_l != L0 or rec.box_h != H0) and L0 and H0:
-                    svg_text = _scale_dieline_svg(raw, L0, W0, H0, rec.box_l, rec.box_w, rec.box_h)
+                    svg_text = _scale_dieline_svg(raw, L0, W0, H0, rec.box_l, rec.box_w, rec.box_h, box_type=prod.box_type)
                 else:
                     svg_text = raw
             except Exception:
@@ -1253,8 +1389,9 @@ def _inject_logos_into_svg(svg_text, artwork, prod, rec, mirror=False):
         return svg_text
 
     # Escala entre o SVG original do produto e o SVG desta encomenda
-    sx = (rec.box_l / prod.box_l) if (prod and prod.box_l) else 1.0
-    sy = (rec.box_h / prod.box_h) if (prod and prod.box_h) else 1.0
+    pL, _pW, pH = prod._atp_dims() if prod else (0.0, 0.0, 0.0)
+    sx = (rec.box_l / pL) if pL else 1.0
+    sy = (rec.box_h / pH) if pH else 1.0
 
     # Ler viewBox/width do SVG para saber o viewBox original (para escalar dielineX/Y)
     # O SVG pode ter width/height em px — usamos o viewBox se disponível

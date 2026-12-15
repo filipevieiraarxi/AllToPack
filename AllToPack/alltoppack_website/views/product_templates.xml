@@ -60,17 +60,21 @@
 
         <!-- Dimensões (mockup visual com pills — variantes reais a implementar depois) + material/cor -->
         <xpath expr="//t[@t-call='website_sale.product_price']" position="before">
-            <div class="atp-product-dims" t-if="product.box_l and product.box_w and product.box_h">
+            <t t-set="atp_dims" t-value="product._atp_dims()"/>
+            <t t-set="atp_l" t-value="atp_dims[0]"/>
+            <t t-set="atp_w" t-value="atp_dims[1]"/>
+            <t t-set="atp_h" t-value="atp_dims[2]"/>
+            <div class="atp-product-dims" t-if="atp_l and atp_w and atp_h">
                 <p class="atp-product-dims__label">Medidas interiores (C × L × A), em mm</p>
                 <div class="atp-product-dims__pills">
                     <span class="atp-product-dims__pill atp-product-dims__pill--active">
-                        <t t-esc="'%d' % product.box_l"/> × <t t-esc="'%d' % product.box_w"/> × <t t-esc="'%d' % product.box_h"/>
+                        <t t-esc="'%d' % atp_l"/> × <t t-esc="'%d' % atp_w"/> × <t t-esc="'%d' % atp_h"/>
                     </span>
                     <span class="atp-product-dims__pill">
-                        <t t-esc="'%d' % (product.box_l * 1.5)"/> × <t t-esc="'%d' % (product.box_w * 1.5)"/> × <t t-esc="'%d' % (product.box_h * 1.25)"/>
+                        <t t-esc="'%d' % (atp_l * 1.5)"/> × <t t-esc="'%d' % (atp_w * 1.5)"/> × <t t-esc="'%d' % (atp_h * 1.25)"/>
                     </span>
                     <span class="atp-product-dims__pill">
-                        <t t-esc="'%d' % (product.box_l * 1.75)"/> × <t t-esc="'%d' % (product.box_w * 1.875)"/> × <t t-esc="'%d' % (product.box_h * 1.25)"/>
+                        <t t-esc="'%d' % (atp_l * 1.75)"/> × <t t-esc="'%d' % (atp_w * 1.875)"/> × <t t-esc="'%d' % (atp_h * 1.25)"/>
                     </span>
                 </div>
             </div>
