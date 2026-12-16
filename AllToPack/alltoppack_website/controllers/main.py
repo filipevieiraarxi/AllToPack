@@ -382,31 +382,29 @@ def _build_y_mapper(y_coords, x_zones, x_ppmm, L0, W0, H0, L, W, H, tol=0.08):
 
     A parede (zona central) tem altura H e escala por sy=H/H0, sempre.
 
-    A profundidade de uma aba de topo/fundo depende de qual parede a
-    sustenta: sob uma parede L (front/back) escala por sw=W/W0 (cobre a
-    face de largura W, factor RELATIVO ao desenho original — já validado
-    como correcto). Sob uma parede W (left/right) o alvo é L0/2 - GAP, onde
-    GAP é a folga absoluta (em mm) entre as duas abas opostas NO PRÓPRIO
-    DESENHO ORIGINAL: o gerador desenha essa aba mais curta que o "encaixe
-    perfeito" L0/2 de propósito (folga de montagem/tolerância de fábrica —
-    medido no SVG real do produto 45: profundidade desenhada ~42mm em vez
-    dos 60mm de L0=120/2, uma folga de ~35.8mm entre as duas abas opostas).
-    Um factor relativo simples sobre esse valor já errado (sl=L/L0) nunca
-    chegaria perto do alvo físico; mas um alvo absoluto L/2 PURO (sem
-    manter o GAP) fecha essa folga por completo, o que também está errado
-    — a folga é intencional e deve manter-se, só escalando com L (cresce/
-    encolhe proporcionalmente, nunca desaparece). Por isso o alvo é sempre
-    (L - GAP) / 2, com GAP medido automaticamente a partir do próprio SVG
-    (L0 - 2*depth_old_mm), nunca um valor fixo no código.
+    Regra de fabrico RSC (confirmada: "In a standard RSC, all four flaps
+    on each end are the same length, and the outer pair is sized to half
+    the box width" — as 4 abas de um lado têm sempre o MESMO comprimento
+    entre si, igual a metade da LARGURA (W) da caixa; https://en.wikipedia.org/wiki/Corrugated_box_design
+    e fontes de fabricantes de dieline RSC consultadas 2026-12-16).
+    Por isso a profundidade da aba depende SÓ de W (nunca de L), e é
+    idêntica nas 4 abas de cima e nas 4 de baixo:
+        depth_new = (W - gap_mm) / 2
+    onde gap_mm é a folga/sobreposição de montagem absoluta (em mm),
+    medida uma única vez no próprio desenho original:
+        gap_mm = W0 - 2 * depth_old_mm
+    Um gap positivo é folga (abas mais curtas que o encaixe W0/2 perfeito);
+    negativo é sobreposição intencional (margem de cola/fecho hermético).
+    Em ambos os casos o valor absoluto é preservado ao escalar — nunca
+    desaparece nem é amplificado proporcionalmente.
 
-    A classificação de qual zona X cada ponto (x,y) do eixo Y está "por
-    baixo" já vem calculada por _build_axis_mapper em `x_zones`: lista de
-    (a_old, b_old, kind) com kind 'dim' (parede L) / 'other' (parede W) /
-    'fixed' (folga de corte/cola, muito estreita, ~1mm). O corte entre
-    zonas 'dim'/'other' adjacentes usa o PONTO MÉDIO da zona 'fixed' entre
-    elas — simples, sem interpolação contínua — porque essas folgas são
-    estreitas e normalmente não têm arestas diagonais relevantes a
-    atravessá-las nesta direcção.
+    NOTA histórica (2026-12-16): uma versão anterior differenciava a
+    profundidade por zona X (dim='parede L'→escalava com W relativo,
+    other='parede W'→com L) — produzia profundidades DIFERENTES entre os
+    dois pares de abas e nalguns casos coordenadas negativas (colapso).
+    Outra versão fixava a profundidade (nunca escalar) — também errada,
+    pois ignorava a regra real (depth=W/2) e deixava buracos/sobreposições
+    ao mudar W. A fórmula acima (só W, igual nas 4 abas) é a correcta.
 
     As 2 fronteiras entre as 3 zonas Y (topo/parede/fundo) são localizadas
     estruturalmente (as maiores transições a partir de cada ponta do eixo),
@@ -440,74 +438,727 @@ def _build_y_mapper(y_coords, x_zones, x_ppmm, L0, W0, H0, L, W, H, tol=0.08):
     bot_start = bps[j]
     sy = H / H0
 
-    # Profundidade original (típica) da aba, medida no próprio desenho:
+    # Profundidade original (típica) da aba, medida no próprio desenho —
     # usa só o segmento GRANDE identificado por i/j (widths[i] a partir do
-    # topo, widths[j] a partir do fundo) — não (top_end - bps[0]), que
-    # inclui também os pequenos segmentos de margem/corte diagonal da
-    # ponta da aba (ex. 64.35px do canto), inflacionando a base de
-    # referência e fazendo o alvo absoluto ficar sempre abaixo do correcto
-    # (medido: 55.8mm em vez de 60.0mm exactos quando L0=120).
+    # topo, widths[j] a partir do fundo), não (top_end - bps[0]), que
+    # incluiria também pequenos segmentos de margem/corte diagonal da
+    # ponta da aba, inflacionando a base de referência.
     depth_old_typical = (widths[i] + widths[j]) / 2.0
     if depth_old_typical <= 0:
         depth_old_typical = 1.0
     depth_old_mm = (depth_old_typical / x_ppmm) if x_ppmm else 0.0
 
-    # GAP absoluto (em mm) entre as duas abas opostas no desenho original,
-    # para cada tipo de parede que as sustenta — medido directamente do
-    # SVG, nunca hardcoded. O gerador desenha as duas abas com a MESMA
-    # profundidade (T=W0/2), por isso:
-    #  - aba sob parede W (cobre face L): gap_l_mm = L0 - 2*depth_old_mm
-    #  - aba sob parede L (cobre face W): gap_w_mm = W0 - 2*depth_old_mm
-    # Um gap positivo é folga (abas mais curtas que o encaixe perfeito);
-    # negativo é sobreposição intencional (margem de cola/fecho hermético,
-    # normal em dielines reais — ex. ~2.4mm medido no produto 45). Em
-    # ambos os casos o valor absoluto é preservado ao escalar: cresce/
-    # encolhe com a dimensão, nunca desaparece nem é amplificado
-    # proporcionalmente (o bug anterior, ao usar sw=W/W0 relativo,
-    # amplificava essa sobreposição original até as abas colidirem
-    # visivelmente para W grande).
-    gap_l_mm = L0 - 2.0 * depth_old_mm
-    gap_w_mm = W0 - 2.0 * depth_old_mm
-    target_l_mm = (W - gap_w_mm) / 2.0   # aba sob parede L, cobre face W
-    target_w_mm = (L - gap_l_mm) / 2.0   # aba sob parede W, cobre face L
-    sw_abs = (target_l_mm * x_ppmm) / depth_old_typical if x_ppmm else (W / W0 if W0 else 1.0)
-    sl_abs = (target_w_mm * x_ppmm) / depth_old_typical if x_ppmm else 1.0
+    gap_mm = W0 - 2.0 * depth_old_mm
+    target_depth_mm = (W - gap_mm) / 2.0
+    depth_factor = (target_depth_mm * x_ppmm) / depth_old_typical if x_ppmm else (W / W0 if W0 else 1.0)
 
     mid_h_old = bot_start - top_end
     mid_h_new = mid_h_old * sy
     top_end_new = top_end  # a fronteira de cima não se desloca verticalmente
     bot_start_new = top_end_new + mid_h_new
 
-    def aba_factor_at(x):
-        for idx, (a, b, kind) in enumerate(x_zones):
-            if a <= x <= b:
-                if kind == 'dim':
-                    return sw_abs
-                if kind == 'other':
-                    return sl_abs
-                # 'fixed': usar o corte no ponto médio da zona, decidido
-                # pela classificação não-fixed mais próxima de cada lado.
-                left_kind = next((k for _, _, k in reversed(x_zones[:idx]) if k != 'fixed'), None)
-                right_kind = next((k for _, _, k in x_zones[idx + 1:] if k != 'fixed'), None)
-                mid = (a + b) / 2.0
-                chosen = left_kind if x <= mid else right_kind
-                chosen = chosen or left_kind or right_kind
-                return sw_abs if chosen == 'dim' else (sl_abs if chosen == 'other' else sw_abs)
-        return sw_abs
-
     def mapper(x, y):
-        aba_factor = aba_factor_at(x)
+        # Profundidade da aba: SEMPRE o mesmo factor, qualquer que seja a
+        # parede (L ou W) que a sustenta — depende só de W (ver docstring).
         if y <= top_end:
             depth_old = top_end - y
-            return top_end_new - depth_old * aba_factor
+            return top_end_new - depth_old * depth_factor
         elif y >= bot_start:
             depth_old = y - bot_start
-            return bot_start_new + depth_old * aba_factor
+            return bot_start_new + depth_old * depth_factor
         else:
             t = y - top_end
             return top_end_new + t * sy
 
     return mapper
+
+
+def _tube4_scan(svg_text):
+    """Varrimento partilhado por _build_tube4_x_mapper e
+    _build_tube4_y_mapper: segmentos estruturais (red/blue) das <line>, e
+    ppmm derivado do raio do corte em arco das pontas das abas (fixo em
+    20mm neste estilo de desenho, confirmado nos SVGs reais de
+    FEFCO_0215/FEFCO_0216 — ver _scale_dieline_svg_tube4). Devolve
+    (segs, ppmm) — ppmm é None se não houver nenhum <path> com arco.
+    """
+    def resolve_color(line_tag):
+        if 'rgb(255,0,0)' in line_tag:
+            return 'R'
+        if 'rgb(0,0,255)' in line_tag:
+            return 'B'
+        return None
+
+    segs = []
+    for tag in re.findall(r'<line\b[^>]*/?>', svg_text):
+        color = resolve_color(tag)
+        if not color:
+            continue
+        attrs = dict(re.findall(r'([\w:-]+)="(-?[0-9]+(?:\.[0-9]+)?)"', tag))
+        if 'x1' not in attrs:
+            continue
+        x1, y1 = float(attrs['x1']), float(attrs['y1'])
+        x2, y2 = float(attrs['x2']), float(attrs['y2'])
+        segs.append((color, x1, y1, x2, y2))
+
+    ppmm = None
+    m = re.search(r'<path\b[^>]*\bd="[^"]*[Aa]\s*([0-9]+(?:\.[0-9]+)?)[\s,]+([0-9]+(?:\.[0-9]+)?)', svg_text)
+    if m:
+        rx = float(m.group(1))
+        if rx > 0:
+            ppmm = rx / 20.0
+    return segs, ppmm
+
+
+def _tube4_y_band(segs):
+    """Banda Y do tubo (topo/fundo da zona de parede, antes das abas): as
+    2 linhas azuis horizontais com maior comprimento total coberto —
+    ver _build_tube4_x_mapper. Devolve (band_top, band_bot) ou None."""
+    horiz_blue = [(min(x1, x2), max(x1, x2), y1) for c, x1, y1, x2, y2 in segs
+                  if c == 'B' and abs(y1 - y2) < 0.5]
+    if not horiz_blue:
+        return None
+    by_y = {}
+    for a, b, y in horiz_blue:
+        key = round(y, 1)
+        by_y[key] = by_y.get(key, 0.0) + (b - a)
+    top2 = sorted(by_y.items(), key=lambda kv: -kv[1])[:2]
+    if len(top2) < 2:
+        return None
+    return min(top2[0][0], top2[1][0]), max(top2[0][0], top2[1][0])
+
+
+def _build_tube4_x_mapper(svg_text, L0, W0, L, W, tol=0.15):
+    """Mapeador piecewise do eixo X para o tubo de 4 paredes W|L|W|L dos
+    SVGs reais de FEFCO_0215/FEFCO_0216 (ver _scale_dieline_svg_tube4).
+
+    Localiza a banda Y do tubo (ver _tube4_y_band) e só considera
+    vincos/cortes verticais que tocam essa banda como fronteiras de
+    parede — ignora o resto da geometria (abas, painel articulado, cortes
+    diagonais), que tem muitos mais breakpoints X sem relação com as
+    paredes e que distorceriam a classificação se incluídos.
+
+    Devolve (mapper_fn, factor_default) — factor_default é o sx "simples"
+    (L/L0), usado como fallback para geometria fora do tubo (abas, path
+    livre do painel articulado) tal como no 0201.
+    """
+    sx_fallback = L / L0 if L0 else 1.0
+
+    segs, ppmm = _tube4_scan(svg_text)
+    band = _tube4_y_band(segs)
+    if band is None or ppmm is None:
+        return (lambda x: x * sx_fallback), sx_fallback
+    band_top, band_bot = band
+
+    xs = set()
+    for c, x1, y1, x2, y2 in segs:
+        if abs(x1 - x2) < 0.5:
+            ymin, ymax = min(y1, y2), max(y1, y2)
+            if ymin <= band_bot + 2 and ymax >= band_top - 2:
+                xs.add(round(x1, 1))
+    bps = sorted(xs)
+    # juntar pontos próximos (duplo traço do mesmo vinco/corte) — tolerância
+    # maior que o clustering do 0201 porque este SVG desenha cada vinco com
+    # 2-3 troços ligeiramente desencontrados (±15px) em vez de 1 só.
+    clustered = []
+    for v in bps:
+        if clustered and v - clustered[-1] < 20:
+            clustered[-1] = (clustered[-1] + v) / 2.0
+            continue
+        clustered.append(v)
+    if len(clustered) < 2:
+        return (lambda x: x * sx_fallback), sx_fallback
+
+    seg_bounds = [(clustered[i], clustered[i + 1]) for i in range(len(clustered) - 1)]
+    table = [(clustered[0], clustered[0])]
+    # zones[i] classifica seg_bounds[i] ('L'/'W'/'fixed') — usado por
+    # _build_tube4_y_mapper para saber, dado um X, a que parede (e logo a
+    # que dimensão OPOSTA) uma aba de topo/fundo nessa coluna pertence.
+    zones = []
+    cum_new = clustered[0]
+    for a, b in seg_bounds:
+        width_mm = (b - a) / ppmm
+        if abs(width_mm - L0) <= L0 * tol:
+            factor = L / L0 if L0 else 1.0
+            zones.append('L')
+        elif W0 > 0 and abs(width_mm - W0) <= W0 * tol:
+            factor = W / W0
+            zones.append('W')
+        else:
+            factor = 1.0  # margem/cola — nunca escala
+            zones.append('fixed')
+        cum_new += (b - a) * factor
+        table.append((b, cum_new))
+
+    first_old, first_new = table[0]
+    last_old, last_new = table[-1]
+
+    def mapper(x):
+        # fora do intervalo do tubo (margens do desenho, abas, painel
+        # articulado): desloca pelo mesmo offset da fronteira mais próxima
+        # em vez de extrapolar pelo factor do segmento vizinho — um ponto
+        # bem fora da tabela (ex. margem esquerda do desenho) não pertence
+        # a nenhuma parede, escalá-lo pelo factor de L ou W amplificaria o
+        # deslocamento para muito longe da posição esperada.
+        if x < first_old:
+            return x + (first_new - first_old)
+        if x > last_old:
+            return x + (last_new - last_old)
+        for i in range(len(table) - 1):
+            a_old, a_new = table[i]
+            b_old, b_new = table[i + 1]
+            if a_old <= x <= b_old:
+                if b_old == a_old:
+                    return a_new
+                t = (x - a_old) / (b_old - a_old)
+                return a_new + t * (b_new - a_new)
+        return x
+
+    # zone_of_x(x): devolve 'L'/'W'/'fixed' da coluna de parede que contém x
+    # (clampado às fronteiras do tubo para X fora do intervalo — abas e
+    # margens pertencem sempre à parede do tubo mais próxima).
+    def zone_of_x(x):
+        if not zones:
+            return 'fixed'
+        if x <= clustered[0]:
+            return zones[0]
+        if x >= clustered[-1]:
+            return zones[-1]
+        for i in range(len(seg_bounds)):
+            a, b = seg_bounds[i]
+            if a <= x <= b:
+                return zones[i]
+        return 'fixed'
+
+    mapper.zone_of_x = zone_of_x
+    return mapper, sx_fallback
+
+
+def _build_tube4_y_mapper(svg_text, L0, W0, H0, L, W, H, mapx=None):
+    """Mapeador do eixo Y para o tubo de 4 paredes dos SVGs reais de
+    FEFCO_0215/FEFCO_0216 (ver _scale_dieline_svg_tube4): 3 zonas — aba de
+    topo, parede do tubo (altura H), aba de fundo — mesma estrutura do
+    RSC/FEFCO_0201.
+
+    NÃO se reaproveita _build_y_mapper directamente — essa função localiza
+    as 2 fronteiras das zonas por "a maior transição a partir de cada
+    ponta do eixo Y", o que neste SVG mais complexo (abas com corte
+    diagonal, vários sub-troços por vinco) pode não coincidir com a banda
+    real do tubo. Aqui usa-se a MESMA banda Y (via _tube4_y_band, linhas
+    azuis horizontais mais compridas) já validada pelo mapeador X — band_top
+    e band_bot SÃO as 2 fronteiras, sem heurística extra.
+
+    Regra de profundidade — DIFERENTE no topo e no fundo, confirmado por
+    inspecção directa da estrutura (red/blue) do SVG de referência
+    (2026-12-16, FEFCO_0216):
+
+    - TOPO: 4 abas simples, uma por parede, SEM entrelaçamento entre elas
+      (cada uma tem uma única depth uniforme, 152mm no SVG de referência,
+      igual nas 4 — sem relação visível cruzada W↔L nas abas de topo deste
+      tipo). Usa-se aqui a regra cruzada por parede-mãe (depth da aba de
+      uma parede L → metade de W novo; depth da aba de uma parede W →
+      metade de L novo), medida POR ZONA X (ver mapx.zone_of_x) para que
+      cada parede use a SUA PRÓPRIA depth original — não uma média global
+      (testado: uma depth média entre topo e fundo dava gap_mm negativo
+      sem sentido físico, porque topo e fundo nem têm a mesma estrutura).
+
+    - FUNDO: padrão de autotravamento (tuck-lock) ENTRELAÇADO — a aba de
+      uma parede estende sub-partes (103/123/143/151/171/191mm no SVG de
+      referência) que atravessam a fronteira X para dentro do território
+      da parede vizinha; classificar cada ponta por zona X distorceria
+      esse entrelaçamento (a ponta mais funda de uma aba W fica do lado X
+      da parede L adjacente, não seria "a profundidade da aba L"). Em vez
+      de tentar modelar a física exacta do tuck-lock, o fundo inteiro
+      escala por um único factor uniforme W/W0 — mantém toda a proporção
+      interna do entrelaçamento (nada se distorce nem se sobrepõe entre
+      sub-partes) e nunca produz buraco/sobreposição porque segue sempre
+      a mesma dimensão (W) que already determina o gap entre as paredes.
+
+    Bug que isto corrige (confirmado 2026-12-16, mesmo SVG): com sy=H/H0
+    uniforme em todo o Y (1ª versão), a profundidade de ambas as abas
+    reagia a H e nunca a W — buraco ao aumentar W, sobreposição ao
+    diminuir, e o inverso com H; e com uma única depth "típica" (média
+    topo+fundo, 2ª versão), o gap_mm dava negativo e, a partir de H<=160,
+    a profundidade fixa da aba de fundo (~191mm) passava a exceder a
+    altura da parede do tubo, fazendo o engine 3D (maxH dominado pela aba
+    em vez da parede real) parecer trocar a orientação dos eixos.
+    """
+    sy_fallback = H / H0 if H0 else 1.0
+    segs, ppmm = _tube4_scan(svg_text)
+    band = _tube4_y_band(segs)
+    if band is None or ppmm is None or W0 <= 0 or L0 <= 0 or mapx is None or not hasattr(mapx, 'zone_of_x'):
+        return (lambda x, y: y * sy_fallback)
+    band_top, band_bot = band
+    sy = H / H0 if H0 else 1.0
+    sw = W / W0 if W0 else 1.0
+
+    # TOPO: depth original por zona (L ou W), maior extensão estrutural
+    # além da fronteira — cada zona com a sua própria depth, sem misturar
+    # com o fundo (estrutura diferente, ver docstring acima).
+    above = [(x1, x2, band_top - min(y1, y2)) for c, x1, y1, x2, y2 in segs if min(y1, y2) < band_top]
+
+    # Ilhas de X contíguas acima da banda (cada ilha = uma aba de topo
+    # inteira, ou o painel articulado no caso do 0215) — cada ilha usa UMA
+    # ÚNICA zona (a mais frequente entre os seus pontos), nunca zone_of_x
+    # ponto a ponto por X individual.
+    # Bug que isto corrige (confirmado 2026-12-16, FEFCO_0215, W=250): a
+    # aresta onde o painel articulado dobra sobre a sua parede-mãe tem os
+    # 2 extremos em colunas X a poucos px uma da outra (~2mm, traço duplo
+    # do desenho), mas que por estarem muito perto da fronteira entre a
+    # zona W e a zona L do tubo, zone_of_x(x) ponto a ponto dava zonas
+    # DIFERENTES para os 2 extremos — a mesma aresta (fisicamente
+    # horizontal) ficava com profundidades/novo-Y diferentes em cada
+    # ponta, partindo a continuidade do polígono e fazendo o parser DCEL
+    # dividir o painel articulado em pedaços extra (só se notava a partir
+    # de W suficientemente longe de W0 para os 2 factores de zona
+    # divergirem o bastante — por isso W=300/350 pareciam OK mas W=250
+    # quebrava).
+    def _island_zone_map(items):
+        if not items:
+            return {}
+        spans = sorted(((min(x1, x2), max(x1, x2)) for x1, x2, d in items))
+        islands = []
+        for lo, hi in spans:
+            if islands and lo <= islands[-1][1] + 20:
+                islands[-1] = (islands[-1][0], max(islands[-1][1], hi))
+            else:
+                islands.append((lo, hi))
+
+        def zone_for_island(lo, hi):
+            counts = {}
+            for x1, x2, d in items:
+                if min(x1, x2) >= lo - 1 and max(x1, x2) <= hi + 1:
+                    for x in (x1, x2):
+                        z = mapx.zone_of_x(x)
+                        counts[z] = counts.get(z, 0) + 1
+            return max(counts, key=counts.get) if counts else 'fixed'
+
+        return [(lo, hi, zone_for_island(lo, hi)) for lo, hi in islands]
+
+    above_islands = _island_zone_map(above)
+
+    def island_zone_of_x(x):
+        for lo, hi, z in above_islands:
+            if lo - 1 <= x <= hi + 1:
+                return z
+        return mapx.zone_of_x(x)
+
+    # Canto FIXO do painel articulado (FEFCO_0215): dentro da ilha onde a
+    # aba de topo tem profundidade muito maior que as outras 3 (a lingueta
+    # longa, não uma aba simples de 1 depth só), há um fold azul horizontal
+    # intermédio que separa a ponta arredondada (raio de corte fixo, nunca
+    # varia com L/W/H) do corpo que deve escalar com a zona cruzada.
+    # Bug que isto corrige (confirmado 2026-12-16, FEFCO_0215): sem esta
+    # distinção, o factor cruzado era aplicado a toda a altura da lingueta,
+    # fazendo a ponta arredondada crescer/encolher com W, quando fisicamente
+    # só o corpo livre do painel deve escalar — o utilizador confirmou este
+    # modelo físico explicitamente. Por cada ilha, toma-se o fold horizontal
+    # intermédio MAIS PRÓXIMO da ponta (menor y, maior "depth_old" a partir
+    # de band_top) caso haja mais que um — confirmado por inspecção directa
+    # do SVG de referência: há 2 folds intermédios nesta ilha (y=240.31,
+    # ~40mm da ponta em y=126.92; e y=1099.21, a ~3mm da banda em y=1107.7,
+    # que é só o traço duplo do vinco junto ao tubo, não uma fronteira
+    # canto/corpo) — o de menor y é sempre o que delimita o canto fixo.
+    corner_bound_by_island = {}
+    for lo, hi, z in above_islands:
+        candidates = []
+        for c, x1, y1, x2, y2 in segs:
+            if c != 'B' or abs(y1 - y2) >= 0.5:
+                continue
+            if y1 >= band_top - 0.5:
+                continue
+            seg_lo, seg_hi = min(x1, x2), max(x1, x2)
+            if seg_lo >= lo - 1 and seg_hi <= hi + 1:
+                candidates.append(y1)
+        if candidates:
+            corner_bound_by_island[(lo, hi)] = min(candidates)
+
+    def corner_bound_of_x(x):
+        for (lo, hi), y_bound in corner_bound_by_island.items():
+            if lo - 1 <= x <= hi + 1:
+                return y_bound
+        return None
+
+    # Depth original por zona, medida só até à fronteira do canto fixo
+    # (quando a ilha tiver uma) — nunca até ao topo absoluto, senão o canto
+    # fixo entraria na depth que decide o factor cruzado e seria arrastado
+    # pela escala do corpo (ver bug descrito acima de corner_bound_by_island).
+    # is_lid_zone[z] marca que a zona z corresponde à ilha do painel
+    # articulado (lid), não a uma aba simples — ver factor_for abaixo.
+    is_lid_zone = {'L': False, 'W': False}
+
+    def depth_old_top_by_zone(items):
+        by_zone = {'L': 0.0, 'W': 0.0}
+        for x1, x2, d in items:
+            cb = corner_bound_of_x(x1)
+            if cb is None:
+                cb2 = corner_bound_of_x(x2)
+            else:
+                cb2 = cb
+            cb_y = cb if cb is not None else cb2
+            d_eff = (band_top - cb_y) if cb_y is not None else d
+            z1, z2 = island_zone_of_x(x1), island_zone_of_x(x2)
+            for z in (z1, z2):
+                if z in by_zone and d_eff > by_zone[z]:
+                    by_zone[z] = d_eff
+                    if cb_y is not None:
+                        is_lid_zone[z] = True
+        return by_zone
+
+    depth_old_top = depth_old_top_by_zone(above)
+
+    # FEFCO_0215: a lid é uma EXCEPÇÃO à regra cruzada normal — não é um
+    # par de abas simétricas que fecham para um gap central (por isso,
+    # não divide por 2), é uma peça ÚNICA que cobre a caixa inteira e tem
+    # de atravessar praticamente toda a largura W para fechar contra as
+    # abas laterais do lado oposto (confirmado explicitamente pelo
+    # utilizador, 2026-12-16: "esta lid cobre a caixa por inteiro ao
+    # contrário de outras abas... escala com W... mas é uma regra de
+    # excepção").
+    # Bug que isto corrige (confirmado 2026-12-16): a fórmula genérica
+    # (gap_mm = opp_dim0 - 2*depth_old_mm; target = (opp_dim_new -
+    # gap_mm)/2) assume DUAS abas simétricas e divide o crescimento por 2
+    # — aplicada à lid (peça única), subestimava o crescimento a metade
+    # do necessário (ex: W 300→350, body deveria crescer ~50mm mas só
+    # crescia ~25mm), deixando um espaço entre a ponta da lid e a parede/
+    # aba lateral onde deveria encaixar. Modelo de peça única: gap_mm =
+    # opp_dim0 - depth_old_mm (sem ×2), target = opp_dim_new - gap_mm
+    # (sem ÷2) — a lid absorve DIRECTAMENTE toda a variação de W.
+    def factor_for(depth_old_px, opp_dim0, single_span):
+        if depth_old_px <= 0 or opp_dim0 <= 0:
+            return sy
+        depth_old_mm = depth_old_px / ppmm
+        opp_dim_new = L if opp_dim0 == L0 else W
+        if single_span:
+            gap_mm = opp_dim0 - depth_old_mm
+            target_depth_mm = opp_dim_new - gap_mm
+        else:
+            gap_mm = opp_dim0 - 2.0 * depth_old_mm
+            target_depth_mm = (opp_dim_new - gap_mm) / 2.0
+        return (target_depth_mm * ppmm) / depth_old_px
+
+    # factor do topo por zona: aba sobre parede L usa W0 como dim. oposta;
+    # aba sobre parede W usa L0.
+    top_factor = {
+        'L': factor_for(depth_old_top['L'], W0, is_lid_zone['L']),
+        'W': factor_for(depth_old_top['W'], L0, is_lid_zone['W']),
+    }
+
+    mid_h_new = (band_bot - band_top) * sy
+    band_top_new = band_top
+    band_bot_new = band_top_new + mid_h_new
+
+    def mapper(x, y):
+        if y <= band_top:
+            cb_y = corner_bound_of_x(x)
+            zone = island_zone_of_x(x)
+            factor_key = zone if zone in ('L', 'W') else 'L'
+            if cb_y is not None and y < cb_y:
+                # Canto fixo: offset constante a partir da fronteira
+                # corpo/canto, que por sua vez já escalou com top_factor —
+                # preserva o tamanho exacto do canto (raio de corte fixo),
+                # só desloca a posição dele conforme o corpo cresce/encolhe.
+                cb_depth_old = band_top - cb_y
+                cb_y_new = band_top_new - cb_depth_old * top_factor[factor_key]
+                return cb_y_new - (cb_y - y)
+            depth_old = band_top - y
+            return band_top_new - depth_old * top_factor[factor_key]
+        elif y >= band_bot:
+            depth_old = y - band_bot
+            return band_bot_new + depth_old * sw
+        else:
+            t = y - band_top
+            return band_top_new + t * sy
+
+    return mapper
+
+
+def _scale_dieline_svg_tube4(svg_text, L0, W0, H0, L, W, H):
+    """Escala o SVG do dieline para box_type FEFCO_0215/FEFCO_0216.
+
+    Estes dois tipos têm um SVG próprio (confirmado por inspecção directa,
+    2026-12-16): um tubo central de 4 paredes alternadas W|L|W|L ao longo do
+    eixo X (tal como o RSC/FEFCO_0201), mas com abas de fecho (topo/fundo)
+    de geometria mais complexa — cortes diagonais e, no caso do 0215, um
+    painel extra articulado a 90° fora da faixa X do tubo (uma aba de
+    fecho/trava, não uma 5ª parede).
+
+    O bug que isto corrige: `_scale_dieline_svg_uniform` aplica um único
+    factor global sx=L/L0 a TODO o eixo X — mas como X contém paredes W e L
+    alternadas, isso distorce as paredes W (que deviam escalar por W/W0) e
+    faz o campo W não ter NENHUM efeito visual (só actualiza o texto da
+    cota). Aqui, o eixo X usa um mapeador piecewise dedicado que classifica
+    cada segmento entre vincos/cortes consecutivos por proximidade (em mm)
+    a L0 ou W0, e escala cada parede pelo seu próprio factor mantendo as
+    juntas alinhadas — ver _build_tube4_x_mapper.
+
+    NOTA (2026-12-16): NÃO se usa aqui o _build_axis_mapper genérico do
+    0201 — ele estima ppmm como max(largura_de_segmento)/max(L0,W0), o que
+    neste SVG apanha um segmento sem relação com as paredes reais (texto de
+    cota, painel articulado) e desclassifica quase tudo como "fixed"
+    (confirmado em teste: só 2 dos 4 segmentos da parede eram reconhecidos).
+    Aqui o ppmm é derivado do raio do corte em arco das pontas das abas
+    (confirmado nos SVGs reais de 0215 e 0216: raio sempre 56.69px — fixo
+    em 20mm pelo estilo de desenho, não depende do produto) — muito mais
+    fiável que tentar inferir ppmm a partir de larguras de segmento ou das
+    próprias linhas de cota (testado: as witness-lines verdes têm um
+    prolongamento de leader que NÃO é proporcional ao valor, por isso dão
+    um ppmm inconsistente se usadas por regressão).
+
+    O eixo Y usa um mapeador dedicado (_build_tube4_y_mapper), diferente
+    no topo e no fundo (geometrias diferentes, confirmado por inspecção):
+    topo = regra cruzada por parede-mãe (depth de cada aba de topo segue a
+    dimensão OPOSTA à sua própria parede, L ou W, nunca H); fundo = escala
+    uniforme por W/W0 (padrão de autotravamento entrelaçado entre paredes
+    vizinhas, não decomponível por zona sem distorcer o entrelaçamento,
+    mas que nunca gera buraco/sobreposição ao seguir sempre W). Nunca
+    depende de H em nenhum dos dois casos — ver docstring de
+    _build_tube4_y_mapper para o histórico de bugs que isto corrige.
+    """
+    if not svg_text or L0 <= 0 or H0 <= 0:
+        return svg_text
+
+    sy = H / H0
+    sw = W / W0 if W0 > 0 else 1.0
+
+    mapx, sx_fallback = _build_tube4_x_mapper(svg_text, L0, W0, L, W)
+    mapy = _build_tube4_y_mapper(svg_text, L0, W0, H0, L, W, H, mapx)
+
+    def scale_tag_coords(tag_text):
+        def get(attr):
+            mm = re.search(r'\b%s="(-?[0-9]+(?:\.[0-9]+)?)"' % attr, tag_text)
+            return float(mm.group(1)) if mm else None
+
+        new_vals = {}
+        for xa, ya in (('x1', 'y1'), ('x2', 'y2'), ('x', 'y'), ('cx', 'cy')):
+            xv, yv = get(xa), get(ya)
+            if xv is None or yv is None:
+                continue
+            new_vals[xa] = mapx(xv)
+            new_vals[ya] = mapy(xv, yv)
+
+        def repl_attr(m):
+            attr, val = m.group(1), float(m.group(2))
+            if attr in new_vals:
+                val = new_vals[attr]
+            elif attr == 'rx':
+                val *= sx_fallback
+            elif attr == 'ry':
+                val *= sy
+            elif attr == 'width':
+                val *= sx_fallback
+            elif attr == 'height':
+                val *= sy
+            return '%s="%g"' % (attr, val)
+        return re.sub(
+            r'\b(x1|y1|x2|y2|cx|cy|rx|ry|width|height|x|y)="(-?[0-9]+(?:\.[0-9]+)?)"',
+            repl_attr, tag_text,
+        )
+    svg = re.sub(r'<(?:line|rect|circle|ellipse)\b[^>]*/?>', lambda m: scale_tag_coords(m.group(0)), svg_text)
+
+    def scale_vb(m):
+        parts = m.group(1).split()
+        if len(parts) == 4:
+            x0, y0 = float(parts[0]), float(parts[1])
+            parts[0] = '%g' % mapx(x0)
+            parts[1] = '%g' % mapy(x0, y0)
+            parts[2] = '%g' % (float(parts[2]) * sx_fallback)
+            parts[3] = '%g' % (float(parts[3]) * sy)
+        return 'viewBox="%s"' % ' '.join(parts)
+    svg = re.sub(r'viewBox="([^"]+)"', scale_vb, svg)
+
+    def scale_matrix(m):
+        vals = m.group(1).split()
+        if len(vals) == 6:
+            try:
+                a, b, c, d, e, f = [float(v) for v in vals]
+                return 'transform="matrix(%s)"' % ' '.join(
+                    '%g' % v for v in [a, b, c, d, mapx(e), mapy(e, f)])
+            except ValueError:
+                pass
+        return m.group(0)
+    svg = re.sub(r'transform="matrix\(([^)]+)\)"', scale_matrix, svg)
+
+    def scale_path(m):
+        # Coordenadas ABSOLUTAS (M/L/T/início de S,Q,C/ponto final de A) usam
+        # mapx (piecewise) em vez de sx_fallback — senão o ponto onde o path
+        # (ex. arco de canto de aba) deveria coincidir com o fim de uma
+        # <line> vizinha (já escalada por mapx) fica desalinhado quando
+        # sx_fallback != factor da zona local, partindo a continuidade do
+        # polígono: o DCEL deixa de conseguir fechar essa face e descarta-a
+        # ("a aba desaparece" — bug confirmado nas abas de fundo não
+        # rectangulares do FEFCO_0216/0215, que terminam num <path> de arco).
+        # rx/ry (raio) e deltas relativos de curvas continuam a usar
+        # sx_fallback/sy — são comprimentos, não posições, e mapx/mapy só
+        # fazem sentido para posições absolutas. mapy depende do X do MESMO
+        # ponto (profundidade de aba cruzada) — cur_x guarda o último X
+        # absoluto visto, para usar como referência ao mapear o Y seguinte.
+        d = m.group(1)
+        out = []
+        tokens = re.findall(
+            r'[MmLlHhVvAaZzCcSsQqTt]|[-+]?[0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?', d)
+        i = 0
+        cur_x = [0.0]
+        while i < len(tokens):
+            tok = tokens[i]
+            if re.match(r'^[A-Za-z]$', tok):
+                cmd = tok
+                out.append(cmd)
+                i += 1
+                while i < len(tokens) and not re.match(r'^[A-Za-z]$', tokens[i]):
+                    c_low = cmd.lower()
+                    if c_low == 'h':
+                        out.append('%g' % (float(tokens[i]) * sx_fallback)); i += 1
+                    elif c_low == 'v':
+                        out.append('%g' % mapy(cur_x[0], float(tokens[i]))); i += 1
+                    elif c_low in ('m', 'l', 't'):
+                        xv = float(tokens[i]); cur_x[0] = xv
+                        out.append('%g' % mapx(xv)); i += 1
+                        if i < len(tokens) and not re.match(r'^[A-Za-z]$', tokens[i]):
+                            out.append('%g' % mapy(xv, float(tokens[i]))); i += 1
+                    elif c_low in ('s', 'q'):
+                        out.append('%g' % (float(tokens[i]) * sx_fallback)); i += 1
+                        if i < len(tokens): out.append('%g' % (float(tokens[i]) * sy)); i += 1
+                        if i < len(tokens):
+                            xv = float(tokens[i]); cur_x[0] = xv
+                            out.append('%g' % mapx(xv)); i += 1
+                        if i < len(tokens): out.append('%g' % mapy(xv, float(tokens[i]))); i += 1
+                    elif c_low == 'c':
+                        if i < len(tokens): out.append('%g' % (float(tokens[i]) * sx_fallback)); i += 1
+                        if i < len(tokens): out.append('%g' % (float(tokens[i]) * sy)); i += 1
+                        if i < len(tokens): out.append('%g' % (float(tokens[i]) * sx_fallback)); i += 1
+                        if i < len(tokens): out.append('%g' % (float(tokens[i]) * sy)); i += 1
+                        if i < len(tokens):
+                            xv = float(tokens[i]); cur_x[0] = xv
+                            out.append('%g' % mapx(xv)); i += 1
+                        if i < len(tokens): out.append('%g' % mapy(xv, float(tokens[i]))); i += 1
+                    elif c_low == 'a':
+                        if i < len(tokens): out.append('%g' % (float(tokens[i]) * sx_fallback)); i += 1  # rx
+                        if i < len(tokens): out.append('%g' % (float(tokens[i]) * sy)); i += 1  # ry
+                        if i < len(tokens): out.append(tokens[i]); i += 1   # x-rotation
+                        if i < len(tokens): out.append(tokens[i]); i += 1   # large-arc
+                        if i < len(tokens): out.append(tokens[i]); i += 1   # sweep
+                        if i < len(tokens):
+                            xv = float(tokens[i]); cur_x[0] = xv
+                            out.append('%g' % mapx(xv)); i += 1  # x
+                        if i < len(tokens): out.append('%g' % mapy(xv, float(tokens[i]))); i += 1  # y
+                    elif c_low == 'z':
+                        break
+                    else:
+                        out.append(tokens[i]); i += 1
+            else:
+                out.append(tok); i += 1
+        return 'd="%s"' % ' '.join(out)
+    svg = re.sub(r'\bd="([^"]+)"', scale_path, svg)
+
+    def update_green_tspan(m):
+        full_text = m.group(0)
+        attrs = m.group(1)
+        body = m.group(2)
+        if 'rgb(0,128,0)' not in full_text:
+            return full_text
+        is_vert = bool(re.search(r'matrix\s*\(\s*0[\s,]', attrs))
+        new_body = re.sub(
+            r'<tspan([^>]*)>([0-9]+\.?[0-9]*)</tspan>',
+            lambda tm: '<tspan%s>%s</tspan>' % (
+                tm.group(1),
+                _scale_dim_value(float(tm.group(2)), is_vert, L0, W0, H0, sx_fallback, sy, sw)
+            ),
+            body,
+        )
+        return '<text%s>%s</text>' % (attrs, new_body)
+    svg = re.sub(r'<text(\b[^>]*)>(.*?)</text>', update_green_tspan, svg, flags=re.DOTALL)
+
+    # Compensar coordenadas Y negativas — a profundidade da aba (regra
+    # cruzada, depende de W) pode crescer o suficiente, em valores extremos
+    # de W, para ultrapassar a margem superior original do desenho e sair
+    # com y negativo (mesmo tratamento que o 0201, ver _scale_dieline_svg).
+    all_y = [float(v) for v in re.findall(r'\b(?:y1|y2|y|cy)="(-?[0-9]+(?:\.[0-9]+)?)"', svg)]
+    min_y = min(all_y) if all_y else 0.0
+    dy = -min_y if min_y < 0 else 0.0
+    if dy:
+        def shift_y(m):
+            return '%s="%g"' % (m.group(1), float(m.group(2)) + dy)
+        svg = re.sub(r'\b(y1|y2|y|cy)="(-?[0-9]+(?:\.[0-9]+)?)"', shift_y, svg)
+
+        def shift_vb(m):
+            parts = m.group(1).split()
+            if len(parts) == 4:
+                parts[1] = '%g' % (float(parts[1]) + dy)
+            return 'viewBox="%s"' % ' '.join(parts)
+        svg = re.sub(r'viewBox="([^"]+)"', shift_vb, svg)
+
+        # As coordenadas Y absolutas dentro de <path d="..."> (arcos de
+        # canto das abas) NÃO são tocadas pelo re.sub acima (y1/y2/y/cy só
+        # casam atributos de tag, não valores dentro de d="...") — sem este
+        # shift dedicado, o arco fica desalinhado (~dy px) do fim da <line>
+        # adjacente já deslocada, partindo o polígono e fazendo o parser
+        # descartar essa face (confirmado 2026-12-16, FEFCO_0216, W=350: é
+        # este o motivo exacto de "as abas de baixo desaparecem"). Mesma
+        # tokenização do scale_path, só a deslocar Y em vez de o mapear.
+        def shift_path_y(m):
+            d = m.group(1)
+            tokens = re.findall(
+                r'[MmLlHhVvAaZzCcSsQqTt]|[-+]?[0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?', d)
+            out = []
+            i = 0
+            while i < len(tokens):
+                tok = tokens[i]
+                if re.match(r'^[A-Za-z]$', tok):
+                    cmd = tok
+                    out.append(cmd)
+                    i += 1
+                    c_low = cmd.lower()
+                    while i < len(tokens) and not re.match(r'^[A-Za-z]$', tokens[i]):
+                        if c_low == 'h':
+                            out.append(tokens[i]); i += 1
+                        elif c_low == 'v':
+                            out.append('%g' % (float(tokens[i]) + dy)); i += 1
+                        elif c_low in ('m', 'l', 't'):
+                            out.append(tokens[i]); i += 1
+                            if i < len(tokens) and not re.match(r'^[A-Za-z]$', tokens[i]):
+                                out.append('%g' % (float(tokens[i]) + dy)); i += 1
+                        elif c_low in ('s', 'q'):
+                            for _ in range(2):
+                                if i < len(tokens): out.append(tokens[i]); i += 1
+                            if i < len(tokens):
+                                out.append(tokens[i]); i += 1
+                            if i < len(tokens):
+                                out.append('%g' % (float(tokens[i]) + dy)); i += 1
+                        elif c_low == 'c':
+                            for _ in range(4):
+                                if i < len(tokens): out.append(tokens[i]); i += 1
+                            if i < len(tokens):
+                                out.append(tokens[i]); i += 1
+                            if i < len(tokens):
+                                out.append('%g' % (float(tokens[i]) + dy)); i += 1
+                        elif c_low == 'a':
+                            for _ in range(5):
+                                if i < len(tokens): out.append(tokens[i]); i += 1
+                            if i < len(tokens):
+                                out.append(tokens[i]); i += 1
+                            if i < len(tokens):
+                                out.append('%g' % (float(tokens[i]) + dy)); i += 1
+                        elif c_low == 'z':
+                            break
+                        else:
+                            out.append(tokens[i]); i += 1
+                else:
+                    out.append(tok); i += 1
+            return 'd="%s"' % ' '.join(out)
+        svg = re.sub(r'\bd="([^"]+)"', shift_path_y, svg)
+
+    all_y_final = [float(v) for v in re.findall(r'\b(?:y1|y2|y|cy)="(-?[0-9]+(?:\.[0-9]+)?)"', svg)]
+    if all_y_final:
+        new_height = max(all_y_final)
+
+        def set_svg_height(m):
+            return '%sheight="%g"' % (m.group(1), new_height)
+        svg = re.sub(
+            r'(<svg\b[^>]*?)\bheight="[0-9]+(?:\.[0-9]+)?"',
+            set_svg_height, svg, count=1,
+        )
+
+    return svg
 
 
 def _scale_dieline_svg_uniform(svg_text, L0, W0, H0, L, W, H):
@@ -644,6 +1295,30 @@ def _scale_dieline_svg(svg_text, L0, W0, H0, L, W, H, box_type=None):
     não existem nesse layout — por isso aqui despacha-se para um fallback
     de escala uniforme (_scale_dieline_svg_uniform) nesses casos.
 
+    NOTA 2026-12-16: tentei duas vezes estender a técnica COMPLETA do 0201
+    (eixo X e Y piecewise) a FEFCO_0200/0215/0216, assumindo que
+    partilhavam o layout do tubo por usarem todos _rscAnimGroups no parser
+    JS (dieline_parser.js) — ERRADO em ambas as tentativas. _rscAnimGroups
+    só classifica animGroup (ordem de animação), não implica layout físico
+    igual. Confirmado comparando os SVGs REAIS na BD "alltopack_clean": o
+    0201 (produto 45) tem um desenho simples (tubo puro, 4 paredes, abas
+    rectangulares) — mas o 0215 (produto 46) e o 0216 (produto 47) têm
+    ficheiros SVG PRÓPRIOS e bem mais complexos (painel extra de fecho
+    articulado, abas com cortes diagonais na base). CADA PRODUTO TEM O SEU
+    PRÓPRIO SVG DESENHADO À MÃO — não há um SVG "canónico" por box_type a
+    assumir; antes de incluir um box_type num destes dispatches, inspeccionar
+    o SVG real do produto de referência (box_dieline_svg), nunca inferir do
+    box_type ou do template JS.
+
+    Dispatch actual:
+    - FEFCO_0201: eixo X e Y piecewise completos (ver abaixo).
+    - FEFCO_0215/FEFCO_0216: confirmado por inspecção que têm o mesmo tubo
+      central de 4 paredes W|L|W|L ao longo de X que o 0201 — usa
+      _scale_dieline_svg_tube4, com mapeadores dedicados de eixo X
+      (_build_tube4_x_mapper) e eixo Y (_build_tube4_y_mapper, mesma regra
+      cruzada de profundidade de aba do 0201: depende só de W, nunca de H).
+    - Todos os outros: _scale_dieline_svg_uniform (sx/sy globais).
+
     Estratégia (apenas para FEFCO_0201):
     - eixo X: o SVG planificado tem painéis de comprimento L e W lado a lado
       (ex. tubo RSC: front(L) | right(W) | back(L) | left(W), mais abas).
@@ -653,15 +1328,11 @@ def _scale_dieline_svg(svg_text, L0, W0, H0, L, W, H, box_type=None):
       (L ou W) e mantém as juntas coincidentes.
     - eixo Y: o SVG tem 3 zonas verticais — aba de topo, parede (altura H),
       aba de fundo. A parede (zona central) escala por sy=H/H0. A
-      profundidade de cada aba depende de qual parede a sustenta: sob uma
-      parede L (front/back) escala por sw=W/W0 (cobre a face de largura W);
-      sob uma parede W (left/right) escala por sl=L/L0, ficando FIXA quando
-      só W muda (cobre a face de largura L, que não mudou) — ver
-      _build_y_mapper. Usar sw para as duas (bug anterior) fazia as abas
-      sob paredes W crescerem com W ao ponto de ficarem tão profundas como
-      as abas sob L (confirmado no browser via window.ATP_DIELINE.getGeo()).
+      profundidade da aba (topo e fundo) NUNCA escala — fica sempre igual
+      ao desenho original, qualquer que seja a parede (L ou W) que a
+      sustenta — ver _build_y_mapper.
     - W não afecta a largura do SVG onde é L mas afecta os painéis W (eixo X,
-      via mapeador) e as abas (eixo Y, via a mesma classificação de zonas X),
+      via mapeador) e a largura das abas nesses painéis (mesmo mapeador),
       e as cotas verdes que representam W são actualizadas pelo factor W/W0.
 
     Os textos verdes (<tspan> dentro de <text fill:rgb(0,128,0)>) são
@@ -669,6 +1340,9 @@ def _scale_dieline_svg(svg_text, L0, W0, H0, L, W, H, box_type=None):
     """
     if not svg_text or L0 <= 0 or H0 <= 0:
         return svg_text
+
+    if box_type in ('FEFCO_0215', 'FEFCO_0216'):
+        return _scale_dieline_svg_tube4(svg_text, L0, W0, H0, L, W, H)
 
     if box_type != 'FEFCO_0201':
         return _scale_dieline_svg_uniform(svg_text, L0, W0, H0, L, W, H)

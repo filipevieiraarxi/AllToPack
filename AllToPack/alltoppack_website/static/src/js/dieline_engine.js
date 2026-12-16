@@ -46,6 +46,11 @@
     var flatCenter = { x: 0, y: 0 };
     /* Rotação livre sem gimbal lock: quaternion acumulado no boxPivot (inicializado em initThree) */
     var rotQuat = null;
+    /* Só aplicamos a rotação inicial (frente para a câmara) na primeira
+       construção; num rebuild por mudança de L/W/H (ver rebuild()) o
+       utilizador pode já ter rodado a caixa com o drag — nesse caso mantém-se
+       o rotQuat atual em vez de o repor, para a caixa não voltar a centrar. */
+    var _rotInitialized = false;
 
     /* árvore de dobras montada: lista de { node, pivot, foldSign, axis } */
     var folds = [];
@@ -138,9 +143,14 @@
         scene.add(boxPivot);
 
         /* Rotação inicial: 90° em X para que a dieline planificada fique de frente
-           para a câmara (igual à vista SVG 2D: X=direita, Y=baixo). */
+           para a câmara (igual à vista SVG 2D: X=direita, Y=baixo). Só na
+           primeira construção — num rebuild (mudança de L/W/H) preserva-se a
+           rotação que o utilizador já tinha aplicado via drag. */
         if (rotQuat) {
-            rotQuat.setFromEuler(new THREE.Euler(Math.PI, 0, 0));
+            if (!_rotInitialized) {
+                rotQuat.setFromEuler(new THREE.Euler(Math.PI, 0, 0));
+                _rotInitialized = true;
+            }
             boxPivot.quaternion.copy(rotQuat);
         }
 

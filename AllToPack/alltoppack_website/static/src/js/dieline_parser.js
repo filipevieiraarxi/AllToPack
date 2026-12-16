@@ -611,37 +611,202 @@
         });
     }
 
+    /* ── Utilitário RSC: escolhe como root a parede do tubo (grau máximo
+       de adjacência), nunca o painel de maior área.
+       buildFoldTree() usa panels[0] (= maior área por assignKeys) como
+       root provisório — correcto para a maioria dos tipos, mas falha no
+       tubo RSC quando H fica pequeno (confirmado 2026-12-16, FEFCO_0216):
+       a área da parede do tubo (largura_parede × H) encolhe com H, mas a
+       área das abas de fecho (largura_parede × profundidade_aba, que
+       depende de L/W, NUNCA de H) fica fixa — a partir de H≈150-160mm a
+       aba de topo passa a ter área maior que a própria parede e vira
+       root, pondo a "base" da caixa no plano H×L em vez de L×W (sintoma:
+       "a caixa muda de orientação"). A parede do tubo é sempre
+       identificável pelo grau de adjacência (liga às 2 paredes vizinhas
+       + aba de topo + aba de fundo = grau ≥3/4), que não depende da área
+       — nunca muda com H. Mesmo critério usado em templateFEFCO_0201. */
+    function _rscReroot(nodes) {
+        var adj = nodes._adj || {};
+        var maxDeg = 0;
+        nodes.forEach(function(n) { var d=(adj[n.key]||[]).length; if(d>maxDeg) maxDeg=d; });
+        var walls = nodes.filter(function(n) { return (adj[n.key]||[]).length === maxDeg; });
+
+        var gMinX=Infinity, gMaxX=-Infinity, gMinY=Infinity, gMaxY=-Infinity;
+        nodes.forEach(function(n) { var b=bbox(n.points); if(b.x0<gMinX)gMinX=b.x0; if(b.x1>gMaxX)gMaxX=b.x1; if(b.y0<gMinY)gMinY=b.y0; if(b.y1>gMaxY)gMaxY=b.y1; });
+        var gcx = (gMinX+gMaxX)/2, gcy = (gMinY+gMaxY)/2;
+
+        var newRoot = walls.slice().sort(function(a,b) {
+            var ca=polyCentroid(a.points), cb=polyCentroid(b.points);
+            var da=(ca.x-gcx)*(ca.x-gcx)+(ca.y-gcy)*(ca.y-gcy);
+            var db=(cb.x-gcx)*(cb.x-gcx)+(cb.y-gcy)*(cb.y-gcy);
+            return da-db;
+        })[0];
+        if (!newRoot) return;
+
+        var rootChildren = (adj[newRoot.key] || []).map(function(link) {
+            return nodes.filter(function(n){ return n.key===link.otherKey; })[0];
+        }).filter(Boolean);
+        if (rootChildren.length) {
+            var bestChild = rootChildren.slice().sort(function(a, b) {
+                var ca = polyCentroid(a.points), cb = polyCentroid(b.points);
+                var da = Math.abs(ca.y - gcy), db = Math.abs(cb.y - gcy);
+                if (Math.abs(da - db) > 10) return da - db;
+                return ca.y - cb.y;
+            })[0];
+            if (bestChild) newRoot = bestChild;
+        }
+
+        var newParent = {}, newEdge = {};
+        newParent[newRoot.key] = null;
+        newEdge[newRoot.key]   = null;
+        var queue = [newRoot.key], seen = {};
+        seen[newRoot.key] = true;
+        while (queue.length) {
+            var cur = queue.shift();
+            (adj[cur] || []).forEach(function(link) {
+                if (seen[link.otherKey]) return;
+                seen[link.otherKey] = true;
+                newParent[link.otherKey] = cur;
+                newEdge[link.otherKey]   = link.edge;
+                queue.push(link.otherKey);
+            });
+        }
+        nodes.forEach(function(n) {
+            if (newParent[n.key] === undefined) { newParent[n.key] = newRoot.key; newEdge[n.key] = null; }
+            n.parentKey = newParent[n.key];
+            n.edge = newEdge[n.key] !== undefined ? newEdge[n.key] : n.edge;
+        });
+    }
+
     /* ── Utilitário RSC: calcula band Y do tubo e classifica animGroups ──
-       ag=0 paredes (centróide no band), ag=1 abas topo, ag=2 abas fundo.
-       topFirst=true → topo=1/fundo=2; topFirst=false → topo=2/fundo=1. */
-    function _rscAnimGroups(nodes, topFirst) {
-        /* band Y = bbox de todos os nós que têm fold edges horizontais */
-        var hFoldYs = [];
+       ag=0 paredes (centróide no band). Abas (fora do band): primeiro o
+       par de lados menores (W), depois o par de lados maiores (L, que
+       fecha por cima e cobre o par W) — tanto no fundo como no topo, para
+       as 4 abas de cada lado não fecharem todas ao mesmo tempo e colidirem
+       (mesmo critério do FEFCO_0201, ver templateFEFCO_0201).
+       topFirst=true  → topo-W=1, topo-L=2, fundo-W=3, fundo-L=4
+       topFirst=false → fundo-W=1, fundo-L=2, topo-W=3, topo-L=4
+
+       skipReroot=true pula o _rscReroot (ver essa função) — usado só por
+       templateFEFCO_0215 (2026-12-16): esse template faz p0.parentKey=
+       'panel_2' logo a seguir assumindo a raiz ORIGINAL de buildFoldTree
+       (panels[0] por área, antes de qualquer reroot), por causa do
+       painel articulado (panel_0 = aba/trava, não parede) — rerootar aqui
+       mudava parentKey/edge de todos os nós antes dessa lógica correr por
+       cima, partindo o encaixe do painel articulado (confirmado: o 0216,
+       sem painel articulado, não tem este problema). */
+    function _rscAnimGroups(nodes, topFirst, skipReroot) {
+        if (!skipReroot) _rscReroot(nodes);
+        var adj = nodes._adj || {};
+
+        /* band Y do tubo = as 2 fronteiras (topo/fundo da zona de parede)
+           com maior comprimento total de fold horizontal, agrupadas por
+           proximidade Y (tolerância 15px) — NÃO simplesmente o menor/maior
+           Y de qualquer fold horizontal.
+           Bug que isto corrige (confirmado 2026-12-16, FEFCO_0215): o
+           painel articulado (lid) tem o seu próprio fold horizontal (onde
+           dobra sobre a parede-mãe) a um Y bem fora da banda real do tubo,
+           mas mais curto (cobre só a largura do lid, não a largura toda
+           do tubo) — usar min/max cego apanhava esse fold do lid como
+           "fronteira do tubo", inflando tubeYmin/tubeYmax a cobrir quase
+           toda a altura do desenho e colapsando a classificação isWall/
+           isTop/isBot a partir de H≈162mm (mesma ordem de grandeza da
+           janela de H onde o bug se manifestava). O 0216 nunca teve este
+           problema por não ter painel articulado (todos os folds
+           horizontais já cobrem a largura toda do tubo). */
+        var hFoldSegs = [];
         nodes.forEach(function(n) {
             if (!n.edge) return;
             var dx = n.edge.x2 - n.edge.x1, dy = n.edge.y2 - n.edge.y1;
             var len = hypot(dx, dy) || 1;
-            if (Math.abs(dx / len) > 0.7) hFoldYs.push((n.edge.y1 + n.edge.y2) / 2);
+            if (Math.abs(dx / len) > 0.7) hFoldSegs.push({ y: (n.edge.y1 + n.edge.y2) / 2, len: len });
         });
-        hFoldYs.sort(function(a, b) { return a - b; });
-        var tubeYmin = hFoldYs.length ? hFoldYs[0]                   : 0;
-        var tubeYmax = hFoldYs.length ? hFoldYs[hFoldYs.length - 1]  : 1e9;
+        var yClusters = [];
+        hFoldSegs.slice().sort(function(a,b){ return a.y - b.y; }).forEach(function(seg) {
+            var last = yClusters[yClusters.length - 1];
+            if (last && Math.abs(last.y - seg.y) < 15) {
+                last.y = (last.y * last.n + seg.y) / (last.n + 1);
+                last.n += 1;
+                last.total += seg.len;
+            } else {
+                yClusters.push({ y: seg.y, n: 1, total: seg.len });
+            }
+        });
+        var topClusters = yClusters.slice().sort(function(a,b){ return b.total - a.total; }).slice(0, 2);
+        var tubeYmin, tubeYmax;
+        if (topClusters.length === 2) {
+            tubeYmin = Math.min(topClusters[0].y, topClusters[1].y);
+            tubeYmax = Math.max(topClusters[0].y, topClusters[1].y);
+        } else if (hFoldSegs.length) {
+            var allYs = hFoldSegs.map(function(s){ return s.y; }).sort(function(a,b){ return a-b; });
+            tubeYmin = allYs[0]; tubeYmax = allYs[allYs.length - 1];
+        } else {
+            tubeYmin = 0; tubeYmax = 1e9;
+        }
         var tubeYmid = (tubeYmin + tubeYmax) / 2;
 
-        var agTop = topFirst ? 1 : 2;
-        var agBot = topFirst ? 2 : 1;
+        /* Classificação provisória 0/top/bot por posição Y — precisa de
+           estar feita antes de medir a largura da parede-pai de cada aba
+           (walls = tudo o que ficou com ag=0 nesta primeira passagem). */
+        var isTop = {}, isBot = {}, isWall = {};
+        nodes.forEach(function(n) {
+            var cen = polyCentroid(n.points);
+            if (n.parentKey == null || (cen.y >= tubeYmin && cen.y <= tubeYmax)) {
+                isWall[n.key] = true;
+            } else if (cen.y < tubeYmid) {
+                isTop[n.key] = true;
+            } else {
+                isBot[n.key] = true;
+            }
+        });
+
+        /* Largura (ao longo do tubo) de cada parede → mediana separa L de W.
+           isWall também apanha a margem/aba de cola do tubo (centróide cai
+           dentro da banda Y tal como as 4 paredes reais, mas é bem mais
+           estreita — ex. 32mm vs 303/403mm) — sem a filtrar, essa largura
+           pequena puxa a média dos extremos (min+max)/2 para cima e todas
+           as paredes W reais deixam de ficar "abaixo da mediana", ficando
+           erradamente classificadas como "major" (confirmado: ag nunca
+           saía 1/3, só 2/4, no FEFCO_0216 real). Descartar paredes com
+           largura muito menor que a maior encontrada (< 40% dela) antes de
+           calcular a mediana — a margem de cola nunca é > 40% da maior
+           parede real num tubo RSC-like. */
+        var wallWidthByKeyRaw = {};
+        nodes.forEach(function(n) {
+            if (isWall[n.key]) wallWidthByKeyRaw[n.key] = bbox(n.points).w;
+        });
+        var rawWidths = Object.keys(wallWidthByKeyRaw).map(function(k) { return wallWidthByKeyRaw[k]; });
+        var maxWallWidth = rawWidths.length ? Math.max.apply(null, rawWidths) : 0;
+        var wallWidthByKey = {};
+        Object.keys(wallWidthByKeyRaw).forEach(function(k) {
+            if (wallWidthByKeyRaw[k] >= maxWallWidth * 0.4) wallWidthByKey[k] = wallWidthByKeyRaw[k];
+        });
+        var wallWidths = Object.keys(wallWidthByKey).map(function(k) { return wallWidthByKey[k]; }).sort(function(a,b){ return a-b; });
+        var widthMid = wallWidths.length ? (wallWidths[0] + wallWidths[wallWidths.length-1]) / 2 : 0;
+        var isSquareTube = wallWidths.length > 0 &&
+            (wallWidths[wallWidths.length - 1] - wallWidths[0]) < 1e-3;
+
+        /* Largura efectiva de uma aba = largura da parede do tubo com quem
+           partilha uma aresta em _adj (a parede de onde a aba "nasce"). */
+        function wallWidthOfFlap(n) {
+            var links = adj[n.key] || [];
+            for (var i = 0; i < links.length; i++) {
+                var wk = links[i].otherKey;
+                if (wallWidthByKey[wk] !== undefined) return wallWidthByKey[wk];
+            }
+            return bbox(n.points).w; /* fallback: a própria largura da aba */
+        }
+
+        var agTopW = topFirst ? 1 : 3, agTopL = topFirst ? 2 : 4;
+        var agBotW = topFirst ? 3 : 1, agBotL = topFirst ? 4 : 2;
 
         nodes.forEach(function(n) {
             n.foldSign = -1;
-            if (n.parentKey == null) { n.animGroup = 0; return; }
-            var cen = polyCentroid(n.points);
-            if (cen.y >= tubeYmin && cen.y <= tubeYmax) {
-                n.animGroup = 0;
-            } else if (cen.y < tubeYmid) {
-                n.animGroup = agTop;
-            } else {
-                n.animGroup = agBot;
-            }
+            if (isWall[n.key]) { n.animGroup = 0; return; }
+            var isMinor = !isSquareTube && wallWidthOfFlap(n) <= widthMid;
+            if (isTop[n.key])      n.animGroup = isMinor ? agTopW : agTopL;
+            else if (isBot[n.key]) n.animGroup = isMinor ? agBotW : agBotL;
+            else                   n.animGroup = 0;
         });
     }
 
@@ -924,15 +1089,14 @@
 
     /* ── TemplateMapper FEFCO_0215 ─────────────────────────────── */
     function templateFEFCO_0215(nodes) {
-        _rscAnimGroups(nodes, false); /* mesma ordem que 0216 */
+        _rscAnimGroups(nodes, false, true); /* mesma ordem que 0216; skipReroot=true — ver docstring de _rscAnimGroups */
 
         var nodeByKey = {};
         nodes.forEach(function(n) { nodeByKey[n.key] = n; });
-        var p0 = nodeByKey['panel_0'], p2 = nodeByKey['panel_2'];
-        if (!p0 || !p2) return;
+        var p0 = nodeByKey['panel_0'];
+        if (!p0) return;
 
-        /* aresta partilhada entre p0 e p2 */
-        var sharedEdge = (function(ptsA, ptsB) {
+        function sharedEdgeOf(ptsA, ptsB) {
             var EPS = 4, bestLen = 0, bestEdge = null;
             for (var i = 0; i < ptsA.length; i++) {
                 var a1 = ptsA[i], a2 = ptsA[(i+1)%ptsA.length];
@@ -948,7 +1112,32 @@
                 }
             }
             return bestEdge;
-        })(p0.points, p2.points);
+        }
+
+        /* Parede-pai do lid = o nó com a MAIOR aresta partilhada com p0
+           (nunca por posição no ranking de área, ver docstring abaixo) —
+           normalmente a própria parede do tubo onde o lid dobra.
+           Bug que isto corrige (confirmado 2026-12-16, FEFCO_0215): a
+           versão anterior fixava 'panel_2' como a parede-pai, assumindo
+           uma ordem de área estável (lid > parede-L > parede-W > abas).
+           Mas a área da parede do tubo encolhe com H (largura×H), enquanto
+           a área das abas de fundo (tuck-lock, profundidade fixa ~191mm,
+           depende só de W) fica fixa — a partir de H≈180-190mm a aba de
+           fundo da parede L ultrapassa a própria parede L em área, e
+           'panel_2' passa a apontar para uma aba em vez da parede,
+           colapsando a geometria (sintoma: "a caixa colapsa para um único
+           painel" a partir de H≈162-180mm). Este bug é pré-existente,
+           só nunca tinha sido testado com H tão baixo. */
+        var p2 = null, bestLen = 0, bestEdgeOverall = null;
+        nodes.forEach(function(n) {
+            if (n === p0) return;
+            var e = sharedEdgeOf(p0.points, n.points);
+            if (!e) return;
+            var dx = e.x2-e.x1, dy = e.y2-e.y1, len = hypot(dx,dy);
+            if (len > bestLen) { bestLen = len; p2 = n; bestEdgeOverall = e; }
+        });
+        if (!p2) return;
+        var sharedEdge = bestEdgeOverall;
 
         if (sharedEdge) {
             var edgeDx = sharedEdge.x2 - sharedEdge.x1, edgeDy = sharedEdge.y2 - sharedEdge.y1;
@@ -958,8 +1147,11 @@
         }
 
         p2.parentKey = null; p2.edge = null;
-        p0.parentKey = 'panel_2'; p0.edge = sharedEdge;
-        p0.angle = 90; p0.foldSign = 1; p0.animGroup = 3;
+        p0.parentKey = p2.key; p0.edge = sharedEdge;
+        /* animGroup 5: fecha depois dos 4 grupos de _rscAnimGroups (1-4,
+           ver acima) — é a aba/painel de fecho final (lid), tem de cobrir
+           todas as outras abas já fechadas. */
+        p0.angle = 90; p0.foldSign = 1; p0.animGroup = 5;
         p0._dvInverted = true;
     }
 
