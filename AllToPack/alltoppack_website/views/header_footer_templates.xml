@@ -140,8 +140,8 @@
                     <div class="row g-4">
                         <div class="col-6 col-lg-3">
                             <div class="atp-footer__brand">
-                                <span class="atp-footer__brand-name">ALL2PACK</span>
-                                <span class="atp-footer__brand-sub">ONLINE STORE</span>
+                                <img src="/alltoppack_website/static/src/img/all2pack_logo_white.png"
+                                     class="atp-footer__brand-logo" alt="All2Pack"/>
                             </div>
                             <p class="atp-footer__text mb-1">Proteja os seus produtos.</p>
                             <p class="atp-footer__text">Valorize a sua marca.</p>

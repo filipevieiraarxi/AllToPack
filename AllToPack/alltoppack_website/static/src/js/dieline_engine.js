@@ -65,6 +65,14 @@
     var svgTextCache = null;
     var meshMap = {};
     var _currentGeo = null;
+    /* Labels de debug "panel_N" sobre cada painel (ver makePanelLabel /
+       window.ATP_DIELINE.showPanelLabels) — só visíveis quando ativados
+       manualmente, para ajudar a identificar painéis ao ajustar uma caixa. */
+    var panelLabels = [];
+    /* Ligado por omissão enquanto se ajusta a geometria/dobras das caixas —
+       desligar com ATP_DIELINE.showPanelLabels(false) quando já não for
+       preciso identificar painéis visualmente em /personalizar. */
+    var _panelLabelsVisible = true;
 
     /* geo activo — necessário para o Logo2D e para o rebuild */
     var _activeGeo = null;
@@ -573,6 +581,18 @@
         var mesh = shapeMesh(pts2d, color, node.key, node.stackOrder || 0);
         meshGroup.add(mesh);
 
+        /* Label de debug "panel_N" centrado no painel — criado sempre,
+           visibilidade controlada por _panelLabelsVisible (ver
+           window.ATP_DIELINE.showPanelLabels). */
+        var lblCx = 0, lblCy = 0;
+        pts2d.forEach(function (p) { lblCx += p.x; lblCy += p.y; });
+        lblCx /= pts2d.length; lblCy /= pts2d.length;
+        var lbl = makePanelLabel(node.key);
+        lbl.position.set(lblCx, lblCy, 0);
+        lbl.visible = _panelLabelsVisible;
+        meshGroup.add(lbl);
+        panelLabels.push(lbl);
+
         /* Guardar a transformação SVG→local deste painel para uso no logo.
            Também guardamos o ângulo de rotação do referencial local face ao SVG,
            para compensar na rotação do logo ao construir a textura.
@@ -761,6 +781,30 @@
         return makeFacePair(shape, color, key, order);
     }
 
+    /* Sprite de texto "panel_N" para debug visual — sempre de frente para a
+       câmara, não interfere no raycast (não entra em meshMap nem tem
+       userData.selectable). Criado desligado; ligar via
+       window.ATP_DIELINE.showPanelLabels(true). */
+    function makePanelLabel(key) {
+        var txt = key.replace('panel_', 'p');
+        var cv = document.createElement('canvas');
+        cv.width = 128; cv.height = 64;
+        var ctx = cv.getContext('2d');
+        ctx.fillStyle = 'rgba(0,0,0,0.75)';
+        ctx.fillRect(0, 0, 128, 64);
+        ctx.font = 'bold 34px sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#ffdd33';
+        ctx.fillText(txt, 64, 34);
+        var tex = new THREE.CanvasTexture(cv);
+        var sp = new THREE.Sprite(new THREE.SpriteMaterial({
+            map: tex, depthTest: false, transparent: true,
+        }));
+        sp.renderOrder = 999;
+        sp.scale.set(sceneSize * 0.12, sceneSize * 0.06, 1);
+        return sp;
+    }
+
     /* Mesh de um painel-filho a partir de pontos 2D (s,d) já em mm. */
     function shapeMesh(pts2d, color, key, order) {
         var shape = new THREE.Shape();
@@ -898,10 +942,10 @@
         if (axesHelper) axesHelper.visible = (t >= 1);
 
         /* Câmara: antecipa a transição para o centro (origem/p0) a partir de
-           30% do fecho — não espera pelo t=1 — para ficar mais orgânico,
+           20% do fecho — não espera pelo t=1 — para ficar mais orgânico,
            sobreposta com o resto do fold em vez de só acontecer no fim.
-           Ao reabrir, volta a descentrar simetricamente ao descer de 30%. */
-        animateCamCenterTo(t >= 0.3 ? 1 : 0);
+           Ao reabrir, volta a descentrar simetricamente ao descer de 20%. */
+        animateCamCenterTo(t >= 0.2 ? 1 : 0);
     }
 
     function clearScene() {
@@ -916,6 +960,7 @@
         if (btnInsert) btnInsert.style.display = 'none';
         folds = [];
         meshMap = {};
+        panelLabels = [];
     }
 
     /* ── AXES LWH — presos ao boxPivot, rodam com a caixa ─────── */
@@ -1471,6 +1516,13 @@
            de cor onde não há logo. */
         wallColorHexFor: wallColorHexFor,
         setFold: function (t) { animT = t; updateFolds(t); },
+        /* Debug visual: mostra/esconde o label "panel_N" sobre cada painel
+           (independente do estado de fold/animação) — usar na consola:
+           ATP_DIELINE.showPanelLabels(true) */
+        showPanelLabels: function (show) {
+            _panelLabelsVisible = !!show;
+            panelLabels.forEach(function (lbl) { lbl.visible = _panelLabelsVisible; });
+        },
         /* Pede ao backend o SVG escalado para as novas medidas L/W/H
            (_scale_dieline_svg, mesma lógica usada em /dieline/order/save)
            e reconstrói o modelo 3D com ele. Devolve uma Promise. */

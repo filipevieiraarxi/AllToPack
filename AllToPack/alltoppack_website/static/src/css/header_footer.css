@@ -428,6 +428,13 @@
     flex-direction: column;
     margin-bottom: var(--atp-space-4);
 }
+.atp-footer__brand-logo {
+    height: auto;
+    width: 100%;
+    max-width: 220px;
+    object-fit: contain;
+    object-position: left;
+}
 .atp-footer__brand-name {
     font-size: 1.3rem;
     font-weight: 700;

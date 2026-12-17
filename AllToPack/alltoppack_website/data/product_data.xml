@@ -151,9 +151,9 @@
                 Caixa de cartão com abas de sobreposição completa no topo e fundo.
             </field>
             <field name="box_type">FEFCO_0330</field>
-            <field name="box_l">0.0</field>
-            <field name="box_w">0.0</field>
-            <field name="box_h">0.0</field>
+            <field name="box_l">120.0</field>
+            <field name="box_w">80.0</field>
+            <field name="box_h">100.0</field>
 <!--            <field name="dimensions_uom_id" ref="uom.product_uom_millimeter"/>-->
 <!--            <field name="categ_id" ref="product.product_category_all"/>-->
             <field name="box_dieline_svg_fname">FEFCO330.svg</field>
@@ -171,9 +171,9 @@
                 FEFCO 0426 — Caixa com fundo automático e tampa com aba de fecho.
             </field>
             <field name="box_type">FEFCO_0426</field>
-            <field name="box_l">0.0</field>
-            <field name="box_w">0.0</field>
-            <field name="box_h">0.0</field>
+            <field name="box_l">120.0</field>
+            <field name="box_w">80.0</field>
+            <field name="box_h">100.0</field>
 <!--            <field name="dimensions_uom_id" ref="uom.product_uom_millimeter"/>-->
 <!--            <field name="categ_id" ref="product.product_category_all"/>-->
             <field name="box_dieline_svg_fname">FEFCO426.svg</field>
@@ -191,9 +191,9 @@
                 FEFCO 0473 — Caixa com fita biadesiva para montagem rápida.
             </field>
             <field name="box_type">FEFCO_0473</field>
-            <field name="box_l">0.0</field>
-            <field name="box_w">0.0</field>
-            <field name="box_h">0.0</field>
+            <field name="box_l">120.0</field>
+            <field name="box_w">80.0</field>
+            <field name="box_h">100.0</field>
 <!--            <field name="dimensions_uom_id" ref="uom.product_uom_millimeter"/>-->
 <!--            <field name="categ_id" ref="product.product_category_all"/>-->
             <field name="box_dieline_svg_fname">FEFCO473.svg</field>
@@ -211,9 +211,9 @@
                 FEFCO 0703 — Bandeja simples com tampas laterais articuladas.
             </field>
             <field name="box_type">FEFCO_0703</field>
-            <field name="box_l">0.0</field>
-            <field name="box_w">0.0</field>
-            <field name="box_h">0.0</field>
+            <field name="box_l">403.0</field>
+            <field name="box_w">303.0</field>
+            <field name="box_h">150.0</field>
 <!--            <field name="dimensions_uom_id" ref="uom.product_uom_millimeter"/>-->
 <!--            <field name="categ_id" ref="product.product_category_all"/>-->
             <field name="box_dieline_svg_fname">FEFCO703.svg</field>

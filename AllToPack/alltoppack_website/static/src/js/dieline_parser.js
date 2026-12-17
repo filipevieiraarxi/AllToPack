@@ -220,8 +220,50 @@
         return segs;
     }
 
+    /* Fecha pequenos gaps no contorno de CORTE (vermelho): liga pares de
+       extremos "soltos" (que não tocam nenhum outro segmento dentro de
+       TOUCH_TOL) que fiquem a uma distância pequena (<= GAP_TOL) um do
+       outro, criando um novo segmento vermelho entre eles. Só usada para
+       FEFCO_0426 (ver build()) — chamada condicional ao tipo, nunca afecta
+       os restantes tipos FEFCO. Mutação in-place de coloredSegs.red. */
+    function _closeOpenRedGaps(coloredSegs) {
+        var TOUCH_TOL = 1.5;   /* já considerado "ligado" a outro segmento */
+        var GAP_TOL = 45;      /* distância máxima para fechar um gap (cobre o
+           chanfro de canto da língua de fecho, confirmado ~40 unidades) */
+        var all = coloredSegs.red.concat(coloredSegs.blue);
+        var endpoints = [];
+        coloredSegs.red.forEach(function (s) {
+            endpoints.push({ x: s.x1, y: s.y1, seg: s, which: 1 });
+            endpoints.push({ x: s.x2, y: s.y2, seg: s, which: 2 });
+        });
+        function touchesOther(pt) {
+            for (var i = 0; i < all.length; i++) {
+                var s = all[i];
+                if (s === pt.seg) continue;
+                if (hypot(pt.x - s.x1, pt.y - s.y1) <= TOUCH_TOL) return true;
+                if (hypot(pt.x - s.x2, pt.y - s.y2) <= TOUCH_TOL) return true;
+            }
+            return false;
+        }
+        var loose = endpoints.filter(function (pt) { return !touchesOther(pt); });
+        var used = {};
+        for (var a = 0; a < loose.length; a++) {
+            if (used[a]) continue;
+            var best = -1, bestD = GAP_TOL;
+            for (var b = a + 1; b < loose.length; b++) {
+                if (used[b]) continue;
+                var d = hypot(loose[a].x - loose[b].x, loose[a].y - loose[b].y);
+                if (d > 1e-3 && d < bestD) { bestD = d; best = b; }
+            }
+            if (best >= 0) {
+                used[a] = used[best] = true;
+                coloredSegs.red.push({ x1: loose[a].x, y1: loose[a].y, x2: loose[best].x, y2: loose[best].y });
+            }
+        }
+    }
+
     /* ── 2. buildGraph ─────────────────────────────────────────── */
-    function buildGraph(coloredSegs) {
+    function buildGraph(coloredSegs, type) {
         var allSegs = [];
         coloredSegs.red.forEach(function (s) { allSegs.push({ seg: s, isFold: false }); });
         coloredSegs.blue.forEach(function (s) { allSegs.push({ seg: s, isFold: true }); });
@@ -289,6 +331,23 @@
         })();
 
         edges = resolveT(edges, verts, SNAP);
+
+        /* Duplicados exatos entre o mesmo par de vértices acontecem quando um
+           pequeno traço de corte (vermelho) é desenhado sobreposto a um vinco
+           (azul) na mesma linha — ex.: uma marca de posição ou um entalhe
+           decorativo redesenhado por cima do próprio vinco (confirmado no
+           FEFCO_0426: um segmento vermelho curto sobrepunha o vinco longo
+           entre a parede e a língua de fecho, fazendo o filtro reter o corte
+           por mero acaso de ordem e perder a dobra real entre os dois
+           painéis). Ordenar fold primeiro garante que, havendo duplicado
+           exato, o vinco prevalece sempre sobre o corte sobreposto.
+           Isolado ao FEFCO_0426: noutros tipos (confirmado no FEFCO_0330,
+           que depende de corte real para separar os 2 componentes do SVG
+           "B2BA" duplicado) um duplicado exato vinco/corte deve manter o
+           corte a vencer — a ordenação original. */
+        if ((type || '') === 'FEFCO_0426') {
+            edges.sort(function (a, b) { return (b.isFold ? 1 : 0) - (a.isFold ? 1 : 0); });
+        }
 
         var seen = {};
         edges = edges.filter(function (e) {
@@ -1017,10 +1076,22 @@
         /* Extensão alta (ex: parede frontal elevada tipo display) = filha de
            uma parede do tubo que não é aba simples (grau próprio >= 2, ou
            seja tem as suas próprias abas laterais); se houver mais que um
-           candidato, escolhe o de maior área. */
+           candidato, escolhe o de maior área.
+           Exclui candidatos cujo centroide fica ABAIXO da linha de dobra do
+           pai (mesmo critério usado mais abaixo para animGroup fundo/topo) —
+           uma extensão real sobe a partir da parede (fica acima), ao
+           contrário de uma aba de FUNDO com lingueta de fecho comprida, que
+           por ter a sua própria pontinha recortada (filha, grau 2) seria
+           mal detectada como extensão sem este filtro (confirmado no
+           FEFCO_0703: a lingueta de fecho tem um filho e ficava classificada
+           como extensão, perdendo o seu lugar na sequência de fecho). */
         var extensionCandidates = nodes.filter(function(n) {
-            return !tubeKeys[n.key] && tubeKeys[n.parentKey] && n.key !== glueFlap.key &&
-                   (adj[n.key]||[]).length >= 2;
+            if (!(!tubeKeys[n.key] && tubeKeys[n.parentKey] && n.key !== glueFlap.key &&
+                  (adj[n.key]||[]).length >= 2)) return false;
+            var parent = nodeByKey[n.parentKey];
+            if (!parent) return true;
+            var cen = polyCentroid(n.points), parCen = polyCentroid(parent.points);
+            return cen.y <= parCen.y; /* só conta se sobe (acima do pai) */
         });
         var extensionNode = extensionCandidates.slice().sort(function(a,b) { return polyArea(b.points) - polyArea(a.points); })[0];
         var extensionKey = extensionNode ? extensionNode.key : null;
@@ -1038,9 +1109,11 @@
             });
         }
 
-        /* animGroup: 0 = tubo + cola (base estática), 1 = abas de fundo +
-           extensão alta (fecham juntas), 2 = abas de topo + abas laterais
-           da extensão.
+        /* animGroup provisório: 0 = tubo + cola (base estática), 1 = abas de
+           fundo + extensão alta, 3 = abas de topo + abas laterais da
+           extensão. Repartido em fases sequenciais mais abaixo (uma aba de
+           cada vez, pequenas antes de grandes) — estes valores só marcam
+           fundo vs. topo para esse passo seguinte.
            foldSign: a cadeia do tubo usa -1 fixo (consistente por
            construção, direção de edge sempre da mesma orientação). As
            restantes peças (abas, cola) têm edges com direção herdada de
@@ -1051,10 +1124,81 @@
             n.foldSign = defaultFoldSign(n, nodeByKey[n.parentKey]);
             if (n.key === glueFlap.key) { n.animGroup = 0; return; }
             if (n.key === extensionKey) { n.animGroup = 1; return; }
-            if (extensionFlapKeys[n.key]) { n.animGroup = 2; return; }
+            if (extensionFlapKeys[n.key]) { n.animGroup = 3; return; }
             var parent = nodeByKey[n.parentKey];
             var cen = polyCentroid(n.points), parCen = parent ? polyCentroid(parent.points) : cen;
-            n.animGroup = (cen.y > parCen.y) ? 1 : 2; /* abaixo da parede → fundo (1); acima → topo (2) */
+            n.animGroup = (cen.y > parCen.y) ? 1 : 3; /* abaixo da parede → fundo (1); acima → topo (3) */
+        });
+
+        /* Fecho sequencial, uma aba de cada vez (pedido 2026-12-17): tanto no
+           fundo como no topo, as 4 abas (filhas directas de uma parede do
+           tubo) fecham uma a seguir à outra, por ordem de área crescente —
+           as duas abas pequenas (paredes B) primeiro, depois as duas grandes
+           (paredes L). Cada aba ocupa a sua própria fase (animGroup
+           individual); calcFoldWindows() já reparte o tempo em fatias iguais
+           consecutivas sem sobreposição, então basta numerar por ordem.
+           A lingueta de fecho do fundo (ver abaixo) é sempre a última fase
+           do fundo, por fechar sobre/dentro das outras abas. */
+        function sequenceFlaps(animGroupValue, startRank) {
+            var flaps = nodes.filter(function(n) {
+                return n.animGroup === animGroupValue && tubeKeys[n.parentKey] && n.key !== extensionKey;
+            });
+            flaps.sort(function(a, b) { return polyArea(a.points) - polyArea(b.points); });
+            flaps.forEach(function(n, i) { n.animGroup = startRank + i; });
+            return startRank + flaps.length;
+        }
+
+        /* Lingueta de fecho (standard FEFCO 0703): entre as abas de fundo uma
+           delas tem uma lingueta bem mais comprida que dobra na diagonal e se
+           enfia por baixo/dentro da fenda cortada na aba vizinha — essa é o
+           tuque final que tranca o fundo. Identificada aqui (antes de
+           sequenciar) pela "profundidade" (distância máxima ao longo da
+           normal da aresta-pai) claramente maior que as restantes abas de
+           fundo — mede quase o dobro da aba com o entalhe/fenda que a
+           recebe. Marcada à parte para ficar sempre na última fase do fundo,
+           independentemente da sua área (que não reflecte bem o seu papel). */
+        var bottomFlaps = nodes.filter(function(n) {
+            return n.animGroup === 1 && tubeKeys[n.parentKey] && n.key !== extensionKey;
+        });
+        var lingueta = null;
+        if (bottomFlaps.length > 1) {
+            function flapDepth(n) {
+                var parent = nodeByKey[n.parentKey];
+                var e = (parent && n.edge) ? n.edge : null;
+                if (!e) return 0;
+                var dx = e.x2 - e.x1, dy = e.y2 - e.y1, len = hypot(dx, dy) || 1;
+                var nx = -dy / len, ny = dx / len;
+                var maxd = 0;
+                n.points.forEach(function(p) {
+                    maxd = Math.max(maxd, Math.abs((p.x - e.x1) * nx + (p.y - e.y1) * ny));
+                });
+                return maxd;
+            }
+            var ranked = bottomFlaps.slice().sort(function(a, b) { return flapDepth(b) - flapDepth(a); });
+            var longest = ranked[0], second = ranked[1];
+            /* só distinguir se houver uma diferença clara (>30%) — senão as
+               abas são todas parecidas (ex.: tipo sem lingueta) e não se mexe. */
+            if (longest && second && flapDepth(longest) > flapDepth(second) * 1.3) {
+                lingueta = longest;
+                longest.animGroup = -1; /* marca temporária: excluída do sequenceFlaps do fundo */
+            }
+        }
+
+        var nextRank = sequenceFlaps(1, 1);       /* fundo: fases 1..N (sem a lingueta) */
+        if (lingueta) { lingueta.animGroup = nextRank; nextRank += 1; } /* lingueta: última fase do fundo */
+        sequenceFlaps(3, nextRank);                /* topo: fases seguintes */
+
+        /* Pontas triangulares recortadas nos cantos das abas (netos do tubo,
+           não filhos diretos): ficam fora do sequenceFlaps acima, que só
+           renumera filhos directos de uma parede do tubo, e mantinham o
+           animGroup provisório (1 ou 3) atribuído antes do sequenciamento —
+           colidindo com panel_3 (fase 1) e nunca dobrando (confirmado:
+           panel_10/14/15 presos em animGroup=1 em vez de seguirem a fase já
+           atribuída à aba-mãe). Propagar o animGroup final do pai directo. */
+        nodes.forEach(function(n) {
+            if (tubeKeys[n.key] || n.key === glueFlap.key || n.key === extensionKey) return;
+            var parent = nodeByKey[n.parentKey];
+            if (parent && !tubeKeys[parent.key]) n.animGroup = parent.animGroup;
         });
 
         /* build() renumera panel_N em BFS por ordem do array `nodes` (área
@@ -1251,6 +1395,50 @@
         processQueue(cutKeys, false);
         nodes.forEach(function (n) { if (!seen[n.key]) { n.parentKey = root.key; n.edge = null; } });
 
+        /* Esticar o edge de vinco para a aresta REAL mais longa do próprio
+           polígono do filho, quando o segmento devolvido pelo BFS é só um
+           fragmento curto da fronteira (ex.: fundos crash-lock onde a linha
+           de dobra do SVG é cortada em vários troços pelos entalhes das
+           abas vizinhas — buildFoldTree só funde troços que pertencem à
+           MESMA ligação par-a-par, não troços que ficam entre o mesmo par
+           de painéis mas intercalados com ligações a outros vizinhos).
+           Troca o edge pelo lado do polígono do filho mais longo que seja
+           colinear (mesma direção, ±3°) e mais próximo do fragmento
+           original — preserva a direção/posição física real, só usa mais
+           do que o fragmento mínimo que o BFS encontrou primeiro.
+           Confirmado no FEFCO_0426: fundo crash-lock tinha o fold do canto
+           (142mm, ~3.4° de inclinação) em vez da fronteira dominante
+           horizontal (~850mm), desalinhando ligeiramente a dobra ("pico"
+           subtil ao fechar). */
+        nodes.forEach(function (n) {
+            if (!n.isFoldEdge || !n.edge || !n.points || n.points.length < 2) return;
+            var e = n.edge;
+            var edx = e.x2 - e.x1, edy = e.y2 - e.y1;
+            var elen = hypot(edx, edy);
+            if (elen < 1) return;
+            var eux = edx / elen, euy = edy / elen;
+            var best = null, bestLen = elen;
+            for (var i = 0; i < n.points.length; i++) {
+                var a = n.points[i], b = n.points[(i + 1) % n.points.length];
+                var dx = b.x - a.x, dy = b.y - a.y;
+                var len = hypot(dx, dy);
+                if (len <= bestLen) continue;
+                var ux = dx / len, uy = dy / len;
+                /* colinear ao edge original: mesma direção (±3°, cos>0.998),
+                   sentido pode estar invertido */
+                var cosAng = Math.abs(ux * eux + uy * euy);
+                if (cosAng < 0.998) continue;
+                /* e perto da mesma reta (não só mesma direção) — distância
+                   perpendicular do ponto médio do edge original à reta a→b */
+                var mx = (e.x1 + e.x2) / 2, my = (e.y1 + e.y2) / 2;
+                var d = Math.abs((mx - a.x) * dy - (my - a.y) * dx) / len;
+                if (d > 5) continue;
+                best = { x1: a.x, y1: a.y, x2: b.x, y2: b.y };
+                bestLen = len;
+            }
+            if (best) n.edge = best;
+        });
+
         var depth = {}, dq = [root.key];
         depth[root.key] = 0;
         while (dq.length) {
@@ -1270,8 +1458,174 @@
     }
 
     /* ── TemplateMapper FEFCO_0426 ─────────────────────────────────
-       Caixa com fundo automático (crash-lock) + tampa com aba de fecho. */
-    function templateFEFCO_0426(nodes) { _foldTreeByConnectivity(nodes); }
+       Caixa com fundo automático (crash-lock) + tampa com aba de fecho.
+       panel_5/panel_6 (pré-árvore) são as FENDAS cortadas na base onde as
+       linguetas do fundo (panel_4) encaixam — não são painéis físicos a
+       desenhar/dobrar, são buracos: todas as suas ligações são por corte
+       (nenhuma por vinco). Removidos de `nodes` antes da árvore de dobras
+       ser construída, para não aparecerem como meshes soltos no 3D.
+
+       panel_12/panel_13 (pré-árvore) são tiras MUITO estreitas (confirmado
+       no SVG: ~394×17, razão ~23:1) presas ao fundo por vinco de um lado e
+       corte curto nas pontas — é o relevo de uma lingueta de dobra dupla
+       (tipo Z) que o DCEL só liga ao pai por UMA aresta de vinco (a outra
+       linha paralela fica como fronteira interna do próprio painel pai, não
+       como ligação distinta), não um painel rígido que a engine 3D consiga
+       dobrar com sentido físico. Identificadas pela proporção de aspeto da
+       bbox (lado maior ≥10× o menor) — nenhum painel real da caixa chega
+       perto dessa proporção. Removidas (tal como as fendas) antes da árvore
+       de dobras, para não aparecerem como meshes soltos no 3D. */
+    function _removeFEFCO_0426Holes(nodes) {
+        var adj = nodes._adj || {};
+        function isHole(n) {
+            var links = adj[n.key] || [];
+            return links.length > 0 && links.every(function (l) { return !l.isFold; });
+        }
+        function isDoubleFoldSliver(n) {
+            var b = bbox(n.points);
+            var w = b.x1 - b.x0, h = b.y1 - b.y0;
+            if (w < 1 || h < 1) return false;
+            var ratio = Math.max(w, h) / Math.min(w, h);
+            return ratio >= 10;
+        }
+        var toRemove = nodes.filter(function (n) { return isHole(n) || isDoubleFoldSliver(n); });
+        toRemove.forEach(function (h) {
+            var idx = nodes.indexOf(h);
+            if (idx >= 0) nodes.splice(idx, 1);
+        });
+    }
+
+    /* Corta um polígono por uma polilinha de corte (sequência de pontos,
+       y variável ao longo de x — não uma única recta) usando Sutherland-
+       Hodgman generalizado: para cada aresta do polígono, decide de que
+       lado da polilinha cada ponto cai (acima/abaixo do y interpolado da
+       polilinha nesse x) e corta nas transições. A polilinha deve cobrir
+       todo o intervalo de x do polígono (estende-se horizontalmente a
+       partir do seu primeiro/último ponto, se for preciso). */
+    function _splitPolyByCutline(pts, cutline) {
+        var cl = cutline.slice().sort(function (a, b) { return a.x - b.x; });
+        function cutYAt(x) {
+            if (x <= cl[0].x) return cl[0].y;
+            if (x >= cl[cl.length - 1].x) return cl[cl.length - 1].y;
+            for (var i = 0; i < cl.length - 1; i++) {
+                var a = cl[i], b = cl[i + 1];
+                if (x >= a.x && x <= b.x) {
+                    var t = (b.x - a.x) > 1e-9 ? (x - a.x) / (b.x - a.x) : 0;
+                    return a.y + t * (b.y - a.y);
+                }
+            }
+            return cl[cl.length - 1].y;
+        }
+        var top = [], bottom = [];
+        for (var i = 0; i < pts.length; i++) {
+            var a = pts[i], b = pts[(i + 1) % pts.length];
+            var aCut = cutYAt(a.x), bCut = cutYAt(b.x);
+            var aIn = a.y <= aCut, bIn = b.y <= bCut;
+            if (aIn) top.push(a); else bottom.push(a);
+            if (aIn !== bIn) {
+                /* intersecção aproximada: amostra o segmento a→b e procura o
+                   ponto onde cruza a polilinha (suficiente para polilinhas
+                   quase horizontais como esta, sem precisar de solver exacto) */
+                var steps = 40, prevSide = aIn, ix = a.x, iy = a.y;
+                for (var s = 1; s <= steps; s++) {
+                    var t = s / steps;
+                    var px = a.x + t * (b.x - a.x), py = a.y + t * (b.y - a.y);
+                    var side = py <= cutYAt(px);
+                    if (side !== prevSide) { ix = px; iy = cutYAt(px); break; }
+                }
+                top.push({ x: ix, y: iy });
+                bottom.push({ x: ix, y: iy });
+            }
+        }
+        return { top: top, bottom: bottom };
+    }
+
+    /* Divide panel_4 (fundo crash-lock) em duas metades que dobram uma sobre
+       a outra. A dobra NÃO é uma única recta: segue as DUAS guias de vinco
+       reais das antigas linguetas finas (já removidas por
+       _removeFEFCO_0426Holes), cada uma na sua própria altura y — ficam no
+       prolongamento exacto de cada guia, mesmo que as duas não estejam
+       perfeitamente niveladas entre si — ligadas por um segmento recto no
+       pequeno troço central sem vinco no SVG (pedido 2026-12-17, 2ª
+       iteração: "ao invés de uma linha são duas no seguimento das linhas já
+       existentes"). bottomB (metade de baixo) passa a filha de bottomA pela
+       própria linha de corte, preservando angle=90 (sem isso o engine 3D
+       colapsa a transformação — confirmado em tentativa anterior). */
+    function _splitFEFCO_0426Bottom(nodes) {
+        var adj = nodes._adj || {};
+        var nodeByKey = {};
+        nodes.forEach(function (n) { nodeByKey[n.key] = n; });
+
+        /* fundo = filho directo do root com maior área (confirmado: panel_4) */
+        var root = nodes.filter(function (n) { return n.parentKey == null; })[0];
+        if (!root) return;
+        var children = nodes.filter(function (n) { return n.parentKey === root.key; });
+        if (!children.length) return;
+        var bottom = children.slice().sort(function (a, b) { return polyArea(b.points) - polyArea(a.points); })[0];
+        if (!bottom) return;
+
+        /* linhas de vinco remanescentes no fundo, próximas da horizontal,
+           fora do eixo da aresta-pai (evita confundir com o fold para o root) */
+        var b = bbox(bottom.points);
+        var candidates = (adj[bottom.key] || []).filter(function (lk) {
+            if (!lk.isFold || lk.otherKey === root.key) return false;
+            var e = lk.edge;
+            return Math.abs(e.y2 - e.y1) < Math.abs(e.x2 - e.x1); /* ~horizontal */
+        });
+        if (candidates.length < 2) return;
+        /* ordenar por x (esquerda/direita) e construir a polilinha de corte:
+           guia esquerda → segmento central (liga as duas pontas interiores)
+           → guia direita, cada guia na SUA PRÓPRIA altura y. */
+        var guides = candidates.map(function (lk) { return lk.edge; })
+            .sort(function (e1, e2) {
+                return Math.min(e1.x1, e1.x2) - Math.min(e2.x1, e2.x2);
+            });
+        var left = guides[0], right = guides[guides.length - 1];
+        var leftPts  = [{ x: left.x1,  y: left.y1  }, { x: left.x2,  y: left.y2  }].sort(function (a, c) { return a.x - c.x; });
+        var rightPts = [{ x: right.x1, y: right.y1 }, { x: right.x2, y: right.y2 }].sort(function (a, c) { return a.x - c.x; });
+        var cutline = [leftPts[0], leftPts[1], rightPts[0], rightPts[1]];
+        if (cutline[0].y <= b.y0 + 2 || cutline[cutline.length - 1].y >= b.y1 - 2) return;
+
+        var halves = _splitPolyByCutline(bottom.points, cutline);
+        if (halves.top.length < 3 || halves.bottom.length < 3) return;
+
+        var cutYAvg = (leftPts[1].y + rightPts[0].y) / 2;
+        var topHalf = {
+            key: bottom.key, id: bottom.key,
+            parentKey: bottom.parentKey, edge: bottom.edge, isFoldEdge: bottom.isFoldEdge,
+            points: halves.top, angle: 90, foldSign: bottom.foldSign
+        };
+        var bottomHalf = {
+            key: '__0426_bottomB', id: '__0426_bottomB',
+            parentKey: topHalf.key, edge: { x1: b.x0, y1: cutYAvg, x2: b.x1, y2: cutYAvg }, isFoldEdge: true,
+            points: halves.bottom, angle: 90, foldSign: -1
+        };
+
+        /* filhos reais do fundo (abas/pontas) ficam com a metade a que
+           pertencem por posição do seu ponto de ligação (edge) */
+        nodes.forEach(function (n) {
+            if (n.parentKey !== bottom.key) return;
+            var e = n.edge;
+            var ey = e ? (e.y1 + e.y2) / 2 : 0;
+            if (ey > cutYAvg) n.parentKey = bottomHalf.key;
+        });
+
+        var idx = nodes.indexOf(bottom);
+        nodes.splice(idx, 1, topHalf, bottomHalf);
+    }
+
+    function templateFEFCO_0426(nodes) {
+        _removeFEFCO_0426Holes(nodes);
+        _foldTreeByConnectivity(nodes);
+        /* _splitFEFCO_0426Bottom(nodes); — desactivado 2026-12-17: o SVG
+           actual não tem uma única guia de vinco recta de ponta a ponta
+           (são 2 guias a alturas ligeiramente diferentes + troço central
+           sem vinco); uma fronteira de corte em ziguezague rasga visualmente
+           o mesh no 3D porque o motor só dobra em torno de um eixo recto
+           (ver buildChild em dieline_engine.js). À espera de um SVG novo do
+           cliente com essa linha de vinco toda azul e contínua antes de
+           reactivar o split. */
+    }
 
     /* ── TemplateMapper FEFCO_0473 ─────────────────────────────────
        Caixa com fita biadesiva (montagem rápida). Tem uma aba de canto que
@@ -1948,7 +2302,16 @@
         if (coloredSegs.red.length + coloredSegs.blue.length === 0)
             throw new Error('SVG sem segmentos coloridos (red/blue)');
 
-        var graph    = buildGraph(coloredSegs);
+        /* FEFCO_0426: o SVG de origem tem a língua/tampa de fecho (tuck-in)
+           com o contorno de corte INCOMPLETO no topo — faltam pequenos
+           segmentos entre o fim do lado vertical e o início do bico
+           diagonal (e até à linha do topo), por isso essa face nunca fecha
+           e o DCEL não a extrai como painel. Só este tipo tem o problema
+           (confirmado só aqui); fechar os gaps ANTES do buildGraph, sem
+           tocar em mais nenhum tipo. */
+        if ((type || '') === 'FEFCO_0426') _closeOpenRedGaps(coloredSegs);
+
+        var graph    = buildGraph(coloredSegs, type);
         var gb       = bbox(graph.verts);
         var hEdges   = buildHalfEdges(graph);
         var rawFaces = findFaces(hEdges, graph.verts);

@@ -267,8 +267,8 @@
             <t t-set="options" t-value="{'defer_scripts': False}"/>
             <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"/>
             <script src="/alltoppack_website/static/src/js/OrbitControls.js"/>
-            <script src="/alltoppack_website/static/src/js/dieline_parser.js?v=8.41"/>
-            <script src="/alltoppack_website/static/src/js/dieline_engine.js?v=179"/>
+            <script src="/alltoppack_website/static/src/js/dieline_parser.js?v=8.63"/>
+            <script src="/alltoppack_website/static/src/js/dieline_engine.js?v=182"/>
             <script src="/alltoppack_website/static/src/js/dieline_logo2d.js?v=14"/>
             <script src="/alltoppack_website/static/src/js/personalizar.js?v=9"/>
 
