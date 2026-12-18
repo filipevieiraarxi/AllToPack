@@ -1161,6 +1161,551 @@ def _scale_dieline_svg_tube4(svg_text, L0, W0, H0, L, W, H):
     return svg
 
 
+def _0422_scan(svg_text):
+    """Varrimento de linhas estruturais (red/blue) + ppmm do SVG real de
+    FEFCO_0422 (tabuleiro auto-lock de 1 peça, confirmado com o cliente).
+    ppmm vem do raio do arco de canto (fixo em 3mm neste estilo de desenho
+    — confirmado no SVG real do produto 48: raio 8.5px, e esse mesmo
+    px/mm é reproduzido de forma independente pelos próprios rótulos
+    verdes de cota em pelo menos 5 zonas distintas do desenho)."""
+    def resolve_color(line_tag):
+        if 'rgb(255,0,0)' in line_tag:
+            return 'R'
+        if 'rgb(0,0,255)' in line_tag:
+            return 'B'
+        return None
+
+    segs = []
+    for tag in re.findall(r'<line\b[^>]*/?>', svg_text):
+        color = resolve_color(tag)
+        if not color:
+            continue
+        attrs = dict(re.findall(r'([\w:-]+)="(-?[0-9]+(?:\.[0-9]+)?)"', tag))
+        if 'x1' not in attrs:
+            continue
+        x1, y1 = float(attrs['x1']), float(attrs['y1'])
+        x2, y2 = float(attrs['x2']), float(attrs['y2'])
+        segs.append((color, x1, y1, x2, y2))
+
+    ppmm = None
+    m = re.search(r'<path\b[^>]*\bd="[^"]*[Aa]\s*([0-9]+(?:\.[0-9]+)?)[\s,]+([0-9]+(?:\.[0-9]+)?)', svg_text)
+    if m:
+        rx = float(m.group(1))
+        if rx > 0:
+            ppmm = rx / 3.0
+    return segs, ppmm
+
+
+def _0422_cluster(vals, min_gap=1.0):
+    bps = sorted(set(round(v, 2) for v in vals))
+    clustered = []
+    for v in bps:
+        if clustered and v - clustered[-1] < min_gap:
+            continue
+        clustered.append(v)
+    return clustered
+
+
+def _classify_0422_zone(width_mm, L0, W0, H0, tol=0.1):
+    """Classifica um segmento do eixo X ou Y do FEFCO_0422 pela sua largura
+    real (mm, via ppmm) contra a estrutura conhecida deste tipo (tabuleiro
+    auto-lock de 1 peça): paredes = H (+/- pequena margem fixa de
+    construção), lingueta de canto = fracção de H (0.57/0.42 no eixo X,
+    0.37/0.33 no eixo Y — a lingueta tem um corte diagonal que a separa em
+    2 segmentos com proporções fixas de H), base = zona central que
+    depende de L+W (eixo X, o comprimento da parede comprida inclui a
+    sobreposição da lingueta de topo/fundo) ou só de W (eixo Y, a largura
+    dobrada da base). Confirmado por inspecção directa do SVG real do
+    produto 48 (120x80x100mm) — todas as zonas batem certo com estas
+    fórmulas dentro de ~0.1% de erro. Devolve (kind, fn) onde fn(L,W,H)
+    calcula a nova largura em mm, ou (None, None) se a zona for uma folga
+    fixa de corte/cola (nunca escala, como no 0201/tube4)."""
+    candidates = [
+        # rótulo combinado da lingueta de canto no eixo X: o SVG desenha UMA
+        # única witness-line verde a abranger as 3 sub-zonas geométricas da
+        # lingueta (bevel fixo 4mm + tab_57 + tab_42 = 103mm no produto de
+        # referência) em vez de uma cota por sub-zona, e a mesma zona
+        # fundida é usada para escalar a lingueta como bloco rígido (ver
+        # _0422_merge_corner_segments) — por isso tem de ser reconhecida
+        # ANTES de 'wall_x' (101mm), que cairia dentro da tolerância normal
+        # de 103mm. NOTA: matematicamente 0.57+0.42==0.99, por isso esta
+        # entrada teria o mesmo valor de referência que uma hipotética
+        # 'corner_full_x' separada — mantém-se UMA só entrada (corner_lock_x)
+        # para que a fusão em _0422_merge_corner_segments e a classificação
+        # do rótulo verde cheguem sempre ao mesmo kind (bug corrigido nesta
+        # versão: tê-las como 2 entradas distintas fazia a fusão falhar
+        # porque o span fundido classificava como a OUTRA entrada).
+        ('corner_lock_x', 4.0 + H0 * 0.57 + H0 * 0.42, lambda L, W, H: 4.0 + H * 0.57 + H * 0.42),
+        ('wall_x', H0 + 1.0, lambda L, W, H: H + 1.0),
+        ('wall_y', H0 - 2.0, lambda L, W, H: H - 2.0),
+        ('tab_57', H0 * 0.57, lambda L, W, H: H * 0.57),
+        ('tab_42', H0 * 0.42, lambda L, W, H: H * 0.42),
+        ('tab_37', H0 * 0.37, lambda L, W, H: H * 0.37),
+        ('tab_33', H0 * 0.33, lambda L, W, H: H * 0.33),
+        ('corner_lock_y', 3.0 + H0 * 0.37 + H0 * 0.33, lambda L, W, H: 3.0 + H * 0.37 + H * 0.33),
+        ('base_x', 2 * (L0 + W0 - 1), lambda L, W, H: 2 * (L + W - 1)),
+        ('base_y', 2 * W0 + 3, lambda L, W, H: 2 * W + 3),
+    ]
+    best = None
+    for name, ref, fn in candidates:
+        if ref <= 0:
+            continue
+        if abs(width_mm - ref) <= max(ref * tol, 1.0):
+            if best is None or abs(width_mm - ref) < abs(width_mm - best[1]):
+                best = (name, ref, fn)
+    if best is None:
+        return None, None
+    return best[0], best[2]
+
+
+def _0422_merge_corner_segments(bps, ppmm, L0, W0, H0, merged_kind, sub_kinds):
+    """Funde as sub-zonas consecutivas da lingueta de canto (bevel fixo +
+    tab_A + tab_B) numa só fronteira ANTES de classificar — mesma técnica
+    usada em _build_tube4_y_mapper para a zona de autotravamento (fundo):
+    tratar a lingueta inteira como UMA peça rígida que escala por um único
+    factor uniforme, em vez de decompor em sub-zonas independentes.
+
+    Bug que isto corrige (confirmado por simulação com o SVG real do
+    produto 48, L/W a ±15%): a lingueta tem um corte DIAGONAL (ver <path
+    d="...A 8.5 8.5..."> nos cantos) que liga as suas 2 sub-zonas — ao
+    escalar cada sub-zona pelo seu próprio factor (mesmo que ambos
+    dependam só de H), a posição exacta do vértice onde a diagonal
+    encontra a parede lateral desloca-se um pouco de forma diferente em X
+    e em Y, o suficiente para que o parser DCEL (fullSharedEdge/adjacência
+    por EPS=4) deixe de reconhecer a aresta verdadeira entre a lingueta e
+    a sua parede-mãe e agarre, em vez disso, a parede lateral vizinha —
+    partindo a árvore de dobras (abas saltam de parede, confirmado
+    visualmente no /dieline). Fundir as sub-zonas garante que a lingueta
+    inteira mantém as suas proporções internas EXACTAS (incluindo a
+    diagonal), só a reposicionando/escalando como bloco.
+    """
+    # Classifica cada segmento bruto primeiro.
+    raw = []
+    for a, b in zip(bps, bps[1:]):
+        width_mm = (b - a) / ppmm
+        kind, fn = _classify_0422_zone(width_mm, L0, W0, H0)
+        raw.append([a, b, kind, fn])
+
+    # Expande cada zona em sub_kinds para incluir também os segmentos
+    # 'fixed' (kind=None, folga pequena) imediatamente antes/depois dela,
+    # desde que esse segmento fixo seja claramente pequeno (bevel de
+    # construção, nunca a zona central da base) — depois funde tudo num só
+    # bloco rígido que escala pela fórmula merged_kind (avaliada no span
+    # total original, não na soma das sub-fórmulas).
+    FIXED_MAX_MM = 10.0
+    n = len(raw)
+    merge_group = [False] * n
+    # Encontra cada "ilha" de zonas consecutivas em sub_kinds, e funde com
+    # ela só o segmento fixo imediatamente adjacente que fica do lado da
+    # BORDA do desenho (índice 0 ou n-1) — nunca o fixo do lado interior,
+    # que separa a lingueta de uma zona diferente (wall_x, base_x). Os
+    # cantos desta caixa ficam sempre nas pontas da lista de fronteiras
+    # (a lingueta é a peça mais exterior do desenho), por isso esta regra
+    # simples (em vez de olhar para o kind do vizinho do vizinho) basta.
+    i = 0
+    while i < n:
+        if raw[i][2] not in sub_kinds:
+            i += 1
+            continue
+        j = i
+        while j < n and raw[j][2] in sub_kinds:
+            j += 1
+        # ilha = índices [i, j). Funde o fixo em i-1 só se i-1 == 0 (início
+        # absoluto do desenho); funde o fixo em j só se j == n-1 (fim
+        # absoluto, ou seja, j é o último índice válido de raw).
+        for k in range(i, j):
+            merge_group[k] = True
+        if i == 1 and raw[0][2] is None and (raw[0][1] - raw[0][0]) / ppmm <= FIXED_MAX_MM:
+            merge_group[0] = True
+        if j == n - 1 and raw[j][2] is None and (raw[j][1] - raw[j][0]) / ppmm <= FIXED_MAX_MM:
+            merge_group[j] = True
+        i = j
+
+    out = []
+    i = 0
+    while i < n:
+        if not merge_group[i]:
+            out.append(tuple(raw[i]))
+            i += 1
+            continue
+        j = i
+        while j < n and merge_group[j]:
+            j += 1
+        a, b = raw[i][0], raw[j - 1][1]
+        merged_width_mm = (b - a) / ppmm
+        mkind, mfn = _classify_0422_zone(merged_width_mm, L0, W0, H0)
+        if mkind == merged_kind:
+            out.append((a, b, mkind, mfn))
+        else:
+            # não bateu com a fórmula do bloco fundido (span inesperado) —
+            # mantém os segmentos originais em vez de arriscar um factor
+            # errado para uma geometria que não reconhece.
+            out.extend(tuple(r) for r in raw[i:j])
+        i = j
+    return out
+
+
+def _build_0422_x_mapper(svg_text, L0, W0, H0, L, W, H):
+    """Mapeador piecewise do eixo X do FEFCO_0422 — ver _classify_0422_zone
+    e _scale_dieline_svg_0422. Só considera linhas VERTICAIS (x1==x2) como
+    fronteiras de zona (as horizontais são do outro eixo; misturar os dois
+    cria fronteiras falsas nos pontos médios onde um vinco/corte longo é
+    desenhado em 2 troços, ex. x=1578.25 — confirmado bug nesta tentativa).
+
+    A lingueta de canto (bevel+tab_57+tab_42) é fundida numa só zona rígida
+    antes de escalar — ver _0422_merge_corner_segments."""
+    segs, ppmm = _0422_scan(svg_text)
+    sx_fallback = L / L0 if L0 else 1.0
+    if ppmm is None:
+        return (lambda x: x * sx_fallback), sx_fallback
+
+    xs = [x1 for c, x1, y1, x2, y2 in segs if abs(x1 - x2) < 0.5]
+    bps = _0422_cluster(xs)
+    if len(bps) < 2:
+        return (lambda x: x * sx_fallback), sx_fallback
+
+    zones = _0422_merge_corner_segments(
+        bps, ppmm, L0, W0, H0, 'corner_lock_x', ('tab_57', 'tab_42'))
+
+    table = [(bps[0], bps[0])]
+    cum_new = bps[0]
+    for a, b, kind, fn in zones:
+        width_mm = (b - a) / ppmm
+        new_width_mm = fn(L, W, H) if fn else width_mm
+        cum_new += new_width_mm * ppmm
+        table.append((b, cum_new))
+
+    first_old, first_new = table[0]
+    last_old, last_new = table[-1]
+
+    def mapper(x):
+        if x < first_old:
+            return x + (first_new - first_old)
+        if x > last_old:
+            return x + (last_new - last_old)
+        for i in range(len(table) - 1):
+            a_old, a_new = table[i]
+            b_old, b_new = table[i + 1]
+            if a_old <= x <= b_old:
+                if b_old == a_old:
+                    return a_new
+                t = (x - a_old) / (b_old - a_old)
+                return a_new + t * (b_new - a_new)
+        return x
+
+    return mapper, sx_fallback
+
+
+def _build_0422_y_mapper(svg_text, L0, W0, H0, L, W, H):
+    """Mapeador piecewise do eixo Y do FEFCO_0422 — ver _build_0422_x_mapper
+    (mesma lógica, mas só considera linhas HORIZONTAIS como fronteiras, e
+    funde a lingueta tab_37+tab_33 em vez de tab_57+tab_42)."""
+    segs, ppmm = _0422_scan(svg_text)
+    sy_fallback = H / H0 if H0 else 1.0
+    if ppmm is None:
+        return (lambda x, y: y * sy_fallback), sy_fallback
+
+    ys = [y1 for c, x1, y1, x2, y2 in segs if abs(y1 - y2) < 0.5]
+    bps = _0422_cluster(ys)
+    if len(bps) < 2:
+        return (lambda x, y: y * sy_fallback), sy_fallback
+
+    zones = _0422_merge_corner_segments(
+        bps, ppmm, L0, W0, H0, 'corner_lock_y', ('tab_37', 'tab_33'))
+
+    table = [(bps[0], bps[0])]
+    cum_new = bps[0]
+    for a, b, kind, fn in zones:
+        width_mm = (b - a) / ppmm
+        new_width_mm = fn(L, W, H) if fn else width_mm
+        cum_new += new_width_mm * ppmm
+        table.append((b, cum_new))
+
+    first_old, first_new = table[0]
+    last_old, last_new = table[-1]
+
+    def mapper(x, y):
+        if y < first_old:
+            return y + (first_new - first_old)
+        if y > last_old:
+            return y + (last_new - last_old)
+        for i in range(len(table) - 1):
+            a_old, a_new = table[i]
+            b_old, b_new = table[i + 1]
+            if a_old <= y <= b_old:
+                if b_old == a_old:
+                    return a_new
+                t = (y - a_old) / (b_old - a_old)
+                return a_new + t * (b_new - a_new)
+        return y
+
+    return mapper, sy_fallback
+
+
+def _scale_dieline_svg_0422(svg_text, L0, W0, H0, L, W, H):
+    """Escala o SVG do dieline para box_type FEFCO_0422 (tabuleiro
+    auto-lock de 1 peça — confirmado com o cliente, 2026-12-18).
+
+    O fallback _scale_dieline_svg_uniform (sx/sy globais) não serve aqui:
+    confirmado pelo cliente que W não tinha nenhum efeito visual, L
+    distorcia as abas, e H tinha efeito duvidoso — porque X mistura zonas
+    de parede (H) com a zona central da base (L+W) e Y mistura zonas de
+    parede (H), lingueta de canto (fracções de H) e a base dobrada (W),
+    tudo sob um único factor global que só pode estar certo para UM
+    desses casos de cada vez.
+
+    Em vez disso usa mapeadores piecewise dedicados (_build_0422_x_mapper/
+    _build_0422_y_mapper) que classificam cada zona entre vincos/cortes
+    consecutivos pela sua largura real (mm, via ppmm derivado do raio do
+    arco de canto — ver _0422_scan) contra as fórmulas conhecidas da
+    estrutura deste tipo (ver _classify_0422_zone): cada zona escala pela
+    SUA dimensão própria (H, L+W, ou W), mantendo as juntas alinhadas —
+    mesma técnica do tubo 0215/0216 (_scale_dieline_svg_tube4), adaptada à
+    estrutura própria do tabuleiro auto-lock.
+
+    Mesma estrutura de aplicação que o tube4: <line>/<rect>/<circle> via
+    scale_tag_coords, viewBox, transform="matrix(...)" e <path d="..."> via
+    mapx/mapy; textos verdes actualizados com o valor real em mm; depois
+    compensação de Y negativo e do atributo height do <svg> raiz, igual ao
+    0201/tube4.
+    """
+    if not svg_text or L0 <= 0 or H0 <= 0 or W0 <= 0:
+        return svg_text
+
+    sy = H / H0
+    sw = W / W0 if W0 > 0 else 1.0
+
+    mapx, sx_fallback = _build_0422_x_mapper(svg_text, L0, W0, H0, L, W, H)
+    mapy, sy_fallback = _build_0422_y_mapper(svg_text, L0, W0, H0, L, W, H)
+
+    def scale_tag_coords(tag_text):
+        def get(attr):
+            mm = re.search(r'\b%s="(-?[0-9]+(?:\.[0-9]+)?)"' % attr, tag_text)
+            return float(mm.group(1)) if mm else None
+
+        new_vals = {}
+        for xa, ya in (('x1', 'y1'), ('x2', 'y2'), ('x', 'y'), ('cx', 'cy')):
+            xv, yv = get(xa), get(ya)
+            if xv is None or yv is None:
+                continue
+            new_vals[xa] = mapx(xv)
+            new_vals[ya] = mapy(xv, yv)
+
+        def repl_attr(m):
+            attr, val = m.group(1), float(m.group(2))
+            if attr in new_vals:
+                val = new_vals[attr]
+            elif attr == 'rx':
+                val *= sx_fallback
+            elif attr == 'ry':
+                val *= sy_fallback
+            elif attr == 'width':
+                val *= sx_fallback
+            elif attr == 'height':
+                val *= sy_fallback
+            return '%s="%g"' % (attr, val)
+        return re.sub(
+            r'\b(x1|y1|x2|y2|cx|cy|rx|ry|width|height|x|y)="(-?[0-9]+(?:\.[0-9]+)?)"',
+            repl_attr, tag_text,
+        )
+    svg = re.sub(r'<(?:line|rect|circle|ellipse)\b[^>]*/?>', lambda m: scale_tag_coords(m.group(0)), svg_text)
+
+    def scale_vb(m):
+        parts = m.group(1).split()
+        if len(parts) == 4:
+            x0, y0 = float(parts[0]), float(parts[1])
+            parts[0] = '%g' % mapx(x0)
+            parts[1] = '%g' % mapy(x0, y0)
+            parts[2] = '%g' % (float(parts[2]) * sx_fallback)
+            parts[3] = '%g' % (float(parts[3]) * sy_fallback)
+        return 'viewBox="%s"' % ' '.join(parts)
+    svg = re.sub(r'viewBox="([^"]+)"', scale_vb, svg)
+
+    def scale_matrix(m):
+        vals = m.group(1).split()
+        if len(vals) == 6:
+            try:
+                a, b, c, d, e, f = [float(v) for v in vals]
+                return 'transform="matrix(%s)"' % ' '.join(
+                    '%g' % v for v in [a, b, c, d, mapx(e), mapy(e, f)])
+            except ValueError:
+                pass
+        return m.group(0)
+    svg = re.sub(r'transform="matrix\(([^)]+)\)"', scale_matrix, svg)
+
+    def scale_path(m):
+        d = m.group(1)
+        out = []
+        tokens = re.findall(
+            r'[MmLlHhVvAaZzCcSsQqTt]|[-+]?[0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?', d)
+        i = 0
+        cur_x = [0.0]
+        while i < len(tokens):
+            tok = tokens[i]
+            if re.match(r'^[A-Za-z]$', tok):
+                cmd = tok
+                out.append(cmd)
+                i += 1
+                while i < len(tokens) and not re.match(r'^[A-Za-z]$', tokens[i]):
+                    c_low = cmd.lower()
+                    if c_low == 'h':
+                        out.append('%g' % (float(tokens[i]) * sx_fallback)); i += 1
+                    elif c_low == 'v':
+                        out.append('%g' % mapy(cur_x[0], float(tokens[i]))); i += 1
+                    elif c_low in ('m', 'l', 't'):
+                        xv = float(tokens[i]); cur_x[0] = xv
+                        out.append('%g' % mapx(xv)); i += 1
+                        if i < len(tokens) and not re.match(r'^[A-Za-z]$', tokens[i]):
+                            out.append('%g' % mapy(xv, float(tokens[i]))); i += 1
+                    elif c_low in ('s', 'q'):
+                        out.append('%g' % (float(tokens[i]) * sx_fallback)); i += 1
+                        if i < len(tokens): out.append('%g' % (float(tokens[i]) * sy_fallback)); i += 1
+                        if i < len(tokens):
+                            xv = float(tokens[i]); cur_x[0] = xv
+                            out.append('%g' % mapx(xv)); i += 1
+                        if i < len(tokens): out.append('%g' % mapy(xv, float(tokens[i]))); i += 1
+                    elif c_low == 'c':
+                        if i < len(tokens): out.append('%g' % (float(tokens[i]) * sx_fallback)); i += 1
+                        if i < len(tokens): out.append('%g' % (float(tokens[i]) * sy_fallback)); i += 1
+                        if i < len(tokens): out.append('%g' % (float(tokens[i]) * sx_fallback)); i += 1
+                        if i < len(tokens): out.append('%g' % (float(tokens[i]) * sy_fallback)); i += 1
+                        if i < len(tokens):
+                            xv = float(tokens[i]); cur_x[0] = xv
+                            out.append('%g' % mapx(xv)); i += 1
+                        if i < len(tokens): out.append('%g' % mapy(xv, float(tokens[i]))); i += 1
+                    elif c_low == 'a':
+                        if i < len(tokens): out.append('%g' % (float(tokens[i]) * sx_fallback)); i += 1  # rx
+                        if i < len(tokens): out.append('%g' % (float(tokens[i]) * sy_fallback)); i += 1  # ry
+                        if i < len(tokens): out.append(tokens[i]); i += 1   # x-rotation
+                        if i < len(tokens): out.append(tokens[i]); i += 1   # large-arc
+                        if i < len(tokens): out.append(tokens[i]); i += 1   # sweep
+                        if i < len(tokens):
+                            xv = float(tokens[i]); cur_x[0] = xv
+                            out.append('%g' % mapx(xv)); i += 1  # x
+                        if i < len(tokens): out.append('%g' % mapy(xv, float(tokens[i]))); i += 1  # y
+                    elif c_low == 'z':
+                        break
+                    else:
+                        out.append(tokens[i]); i += 1
+            else:
+                out.append(tok); i += 1
+        return 'd="%s"' % ' '.join(out)
+    svg = re.sub(r'\bd="([^"]+)"', scale_path, svg)
+
+    def update_green_tspan_0422(m):
+        full_text = m.group(0)
+        attrs = m.group(1)
+        body = m.group(2)
+        if 'rgb(0,128,0)' not in full_text:
+            return full_text
+
+        def repl_tspan(tm):
+            orig = float(tm.group(2))
+            # O valor original do rótulo verde É a largura real (mm) da
+            # sua própria zona (confirmado por inspecção: rótulo "103.0"
+            # == largura medida dessa zona via ppmm) — por isso classifica-
+            # se directamente pela MESMA tabela usada para a geometria
+            # (_classify_0422_zone), em vez da heurística genérica
+            # _scale_dim_value (por proximidade a L0/W0/H0), que classifica
+            # mal zonas como a lingueta de canto (103mm, perto de L0=120
+            # dentro da tolerância de 15%, mas na verdade uma fracção de H).
+            kind, fn = _classify_0422_zone(orig, L0, W0, H0)
+            new_val = fn(L, W, H) if fn else orig
+            if abs(new_val - round(new_val)) < 0.05:
+                text = '%d.0' % round(new_val)
+            else:
+                text = '%.1f' % new_val
+            return '<tspan%s>%s</tspan>' % (tm.group(1), text)
+
+        new_body = re.sub(
+            r'<tspan([^>]*)>([0-9]+\.?[0-9]*)</tspan>',
+            repl_tspan,
+            body,
+        )
+        return '<text%s>%s</text>' % (attrs, new_body)
+    svg = re.sub(r'<text(\b[^>]*)>(.*?)</text>', update_green_tspan_0422, svg, flags=re.DOTALL)
+
+    all_y = [float(v) for v in re.findall(r'\b(?:y1|y2|y|cy)="(-?[0-9]+(?:\.[0-9]+)?)"', svg)]
+    min_y = min(all_y) if all_y else 0.0
+    dy = -min_y if min_y < 0 else 0.0
+    if dy:
+        def shift_y(m):
+            return '%s="%g"' % (m.group(1), float(m.group(2)) + dy)
+        svg = re.sub(r'\b(y1|y2|y|cy)="(-?[0-9]+(?:\.[0-9]+)?)"', shift_y, svg)
+
+        def shift_vb(m):
+            parts = m.group(1).split()
+            if len(parts) == 4:
+                parts[1] = '%g' % (float(parts[1]) + dy)
+            return 'viewBox="%s"' % ' '.join(parts)
+        svg = re.sub(r'viewBox="([^"]+)"', shift_vb, svg)
+
+        def shift_path_y(m):
+            d = m.group(1)
+            tokens = re.findall(
+                r'[MmLlHhVvAaZzCcSsQqTt]|[-+]?[0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?', d)
+            out = []
+            i = 0
+            while i < len(tokens):
+                tok = tokens[i]
+                if re.match(r'^[A-Za-z]$', tok):
+                    cmd = tok
+                    out.append(cmd)
+                    i += 1
+                    c_low = cmd.lower()
+                    while i < len(tokens) and not re.match(r'^[A-Za-z]$', tokens[i]):
+                        if c_low == 'h':
+                            out.append(tokens[i]); i += 1
+                        elif c_low == 'v':
+                            out.append('%g' % (float(tokens[i]) + dy)); i += 1
+                        elif c_low in ('m', 'l', 't'):
+                            out.append(tokens[i]); i += 1
+                            if i < len(tokens) and not re.match(r'^[A-Za-z]$', tokens[i]):
+                                out.append('%g' % (float(tokens[i]) + dy)); i += 1
+                        elif c_low in ('s', 'q'):
+                            for _ in range(2):
+                                if i < len(tokens): out.append(tokens[i]); i += 1
+                            if i < len(tokens):
+                                out.append(tokens[i]); i += 1
+                            if i < len(tokens):
+                                out.append('%g' % (float(tokens[i]) + dy)); i += 1
+                        elif c_low == 'c':
+                            for _ in range(4):
+                                if i < len(tokens): out.append(tokens[i]); i += 1
+                            if i < len(tokens):
+                                out.append(tokens[i]); i += 1
+                            if i < len(tokens):
+                                out.append('%g' % (float(tokens[i]) + dy)); i += 1
+                        elif c_low == 'a':
+                            for _ in range(5):
+                                if i < len(tokens): out.append(tokens[i]); i += 1
+                            if i < len(tokens):
+                                out.append(tokens[i]); i += 1
+                            if i < len(tokens):
+                                out.append('%g' % (float(tokens[i]) + dy)); i += 1
+                        elif c_low == 'z':
+                            break
+                        else:
+                            out.append(tokens[i]); i += 1
+                else:
+                    out.append(tok); i += 1
+            return 'd="%s"' % ' '.join(out)
+        svg = re.sub(r'\bd="([^"]+)"', shift_path_y, svg)
+
+    all_y_final = [float(v) for v in re.findall(r'\b(?:y1|y2|y|cy)="(-?[0-9]+(?:\.[0-9]+)?)"', svg)]
+    if all_y_final:
+        new_height = max(all_y_final)
+
+        def set_svg_height(m):
+            return '%sheight="%g"' % (m.group(1), new_height)
+        svg = re.sub(
+            r'(<svg\b[^>]*?)\bheight="[0-9]+(?:\.[0-9]+)?"',
+            set_svg_height, svg, count=1,
+        )
+
+    return svg
+
+
 def _scale_dieline_svg_uniform(svg_text, L0, W0, H0, L, W, H):
     """Escala simples (sx/sy globais) para qualquer box_type que não seja o
     RSC — ver nota em _scale_dieline_svg sobre porque a lógica piecewise
@@ -1317,6 +1862,11 @@ def _scale_dieline_svg(svg_text, L0, W0, H0, L, W, H, box_type=None):
       _scale_dieline_svg_tube4, com mapeadores dedicados de eixo X
       (_build_tube4_x_mapper) e eixo Y (_build_tube4_y_mapper, mesma regra
       cruzada de profundidade de aba do 0201: depende só de W, nunca de H).
+    - FEFCO_0422: tabuleiro auto-lock de 1 peça (confirmado com o cliente,
+      2026-12-18) — usa _scale_dieline_svg_0422, com mapeadores piecewise
+      próprios (_build_0422_x_mapper/_build_0422_y_mapper) que classificam
+      cada zona pela estrutura conhecida deste tipo (paredes=H, lingueta
+      de canto=fracção de H, base=L+W ou W — ver _classify_0422_zone).
     - Todos os outros: _scale_dieline_svg_uniform (sx/sy globais).
 
     Estratégia (apenas para FEFCO_0201):
@@ -1343,6 +1893,9 @@ def _scale_dieline_svg(svg_text, L0, W0, H0, L, W, H, box_type=None):
 
     if box_type in ('FEFCO_0215', 'FEFCO_0216'):
         return _scale_dieline_svg_tube4(svg_text, L0, W0, H0, L, W, H)
+
+    if box_type == 'FEFCO_0422':
+        return _scale_dieline_svg_0422(svg_text, L0, W0, H0, L, W, H)
 
     if box_type != 'FEFCO_0201':
         return _scale_dieline_svg_uniform(svg_text, L0, W0, H0, L, W, H)

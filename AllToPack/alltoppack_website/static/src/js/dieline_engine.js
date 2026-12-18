@@ -23,10 +23,28 @@
        (maior dimensão real da caixa fechada), em vez de constantes fixas. */
     var TARGET_SCENE_SIZE = 260; /* fallback antes do primeiro build */
     var ZOOM_MIN = TARGET_SCENE_SIZE * 0.9, ZOOM_MAX = TARGET_SCENE_SIZE * 2.2, ZOOM_DEFAULT = TARGET_SCENE_SIZE * 1.6;
+    /* Passo único de zoom (botão E scroll do rato) — valor fixo em vez de
+       proporcional a sceneSize, para que o "ratio" sinta sempre igual ao
+       scroll do rato, independentemente do tamanho da caixa. Corresponde
+       a "um catraque" de scroll (deltaY=100 * 0.7), pedido explícito do
+       cliente. */
+    var ZOOM_TICK = 70;
     function recalcZoomRange() {
-        ZOOM_MIN = sceneSize * 0.9;
-        ZOOM_MAX = sceneSize * 2.2;
         ZOOM_DEFAULT = sceneSize * 1.6;
+    }
+    /* ZOOM_MIN/MAX deixam de ser independentes do estado real da câmara
+       (antes: sceneSize*0.9/2.2, sem relação com o zoom em que a caixa
+       realmente arranca) — passam a ser sempre "3 ticks (ZOOM_TICK cada,
+       mesmo passo do botão de zoom e do scroll) para cada lado do zoom de
+       referência actual", chamada sempre que esse zoom de referência muda
+       (abrir/planificar e fechar/montar) para que o botão E o scroll do
+       rato (que já usam este clamp) fiquem sempre limitados a exactamente
+       3 cliques/catraques de cada lado do ponto de partida, para qualquer
+       tipo de caixa — pedido explícito do cliente, antes permitia 4. */
+    function anchorZoomBounds(refR) {
+        var tick = ZOOM_TICK;
+        ZOOM_MIN = refR - tick * 3;
+        ZOOM_MAX = refR + tick * 3;
     }
 
     /* DOM */
@@ -221,6 +239,19 @@
            Serve para a câmara olhar para o meio de TODA a dieline aberta, não
            para a origem do painel p0 (que fica deslocada quando há abas à volta). */
         flatCenter = { x: (fxMin + fxMax) / 2 - p0cx, y: (fyMin + fyMax) / 2 - p0cy };
+        /* FEFCO_0422: p0 passou a ser a parede de topo, já não o maior
+           painel (reroot pedido pelo cliente — ver CLAUDE.md). boxPivot
+           recebe uma rotação de 180° em X na primeira construção (ver
+           linha ~157, "Rotação inicial"), que inverte Y (e Z) entre o
+           referencial local onde flatCenter é calculado e o referencial de
+           MUNDO onde a câmara (updateCam) usa esse valor directamente —
+           antes, com p0=maior painel, flatCenter.y rondava 0 e a inversão
+           de sinal era invisível; agora que já não ronda 0, fica sempre a
+           olhar para o ponto espelhado (confirmado por medição directa do
+           centro mundial do maior painel: fica em -flatCenter.y, não em
+           +flatCenter.y). Inverter aqui o sinal de Y compensa isso, só
+           para este tipo — os outros nunca tiveram esta divergência. */
+        if (geo.type === 'FEFCO_0422') flatCenter.y = -flatCenter.y;
         sceneSize = Math.max(baseL, baseW, maxH, 50);
         /* geo.unit já normaliza a maior dimensão para TARGET_SCENE_SIZE (ver
            rebuild()/boot()), por isso sceneSize ronda sempre esse valor e
@@ -1193,7 +1224,11 @@
         });
         c3.addEventListener('wheel', function (e) {
             e.preventDefault();
-            sph.r = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, sph.r + e.deltaY * 0.7));
+            /* Passo uniforme por evento de scroll (um "catraque" = ZOOM_TICK),
+               em vez de proporcional ao deltaY bruto (varia por hardware/SO) —
+               garante que o scroll e o botão de zoom usam sempre o mesmo passo. */
+            var step = Math.sign(e.deltaY) * ZOOM_TICK;
+            sph.r = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, sph.r + step));
             updateCam();
         }, { passive: false });
 
@@ -1255,7 +1290,7 @@
     /* Animação de arranque: caixa planificada → montada, com o zoom a
        acompanhar suavemente até ZOOM_DEFAULT (sem "pop" de câmara no fim). */
     function playBootFold() {
-        if (!folds.length) { animT = 1; updateSlider(100); updateFolds(1); sph.r = ZOOM_DEFAULT; updateCam(); return; }
+        if (!folds.length) { animT = 1; updateSlider(100); updateFolds(1); sph.r = ZOOM_DEFAULT; anchorZoomBounds(ZOOM_DEFAULT); updateCam(); return; }
         var zoomFrom = sph.r;
         var bootRAF = null;
         (function step() {
@@ -1268,6 +1303,7 @@
                 updateSlider(100);
                 updateFolds(1);
                 sph.r = ZOOM_DEFAULT;
+                anchorZoomBounds(ZOOM_DEFAULT);
                 updateCam();
                 return;
             }
@@ -1382,8 +1418,8 @@
     wire('ctrl-anim', function () { animPlaying ? stopAnim() : startAnim(); });
     /* Botão insert desativado — não há sequência de encaixe animada. */
     wire('ctrl-rotate', function () { autoRotate = !autoRotate; var el = document.getElementById('ctrl-rotate'); if (el) el.classList.toggle('active', autoRotate); });
-    wire('ctrl-zoom-in',  function () { sph.r = Math.max(ZOOM_MIN, sph.r - sceneSize * 0.08); updateCam(); });
-    wire('ctrl-zoom-out', function () { sph.r = Math.min(ZOOM_MAX, sph.r + sceneSize * 0.08); updateCam(); });
+    wire('ctrl-zoom-in',  function () { sph.r = Math.max(ZOOM_MIN, sph.r - ZOOM_TICK); updateCam(); });
+    wire('ctrl-zoom-out', function () { sph.r = Math.min(ZOOM_MAX, sph.r + ZOOM_TICK); updateCam(); });
     wire('ctrl-reset', function () {
         stopAnim(); animT = 0; animDir = 1; updateSlider(0);
         updateFolds(0);        /* planifica as dobras */
@@ -1684,14 +1720,24 @@
                    em mm da dieline planificada) caber no FOV vertical da
                    câmara, com uma margem de 12%. Depois aproxima o
                    equivalente a 3 cliques do botão de zoom-in (mesmo passo:
-                   sceneSize * 0.08 por clique), para a caixa plana preencher
+                   ZOOM_TICK por clique), para a caixa plana preencher
                    melhor a moldura. */
                 var fovRad = camera.fov * Math.PI / 180;
                 var fitZoom = (flatSize * 1.12 / 2) / Math.tan(fovRad / 2);
                 /* Sem clamp a ZOOM_MIN aqui: este é o zoom do estado aberto/
                    planificado (flatSize é bem maior que a caixa fechada, que
                    é a escala que ZOOM_MIN pressupõe). */
-                sph.r = Math.max(1, fitZoom - sceneSize * 0.08 * 3);
+                sph.r = Math.max(1, fitZoom - ZOOM_TICK * 3);
+                /* FEFCO_0422: valor de zoom inicial pedido explicitamente
+                   pelo cliente (visto/ajustado na consola do browser), em
+                   vez do cálculo genérico acima — só para este tipo. */
+                if (geo.type === 'FEFCO_0422') sph.r = 4516.066091118901;
+                /* ZOOM_MIN/MAX ancorados ao zoom inicial REAL (não a
+                   sceneSize*0.9/2.2, independente dele) — garante sempre
+                   exactamente 3 ticks (botão OU scroll, ambos usam este
+                   clamp) de cada lado do ponto de partida, para qualquer
+                   tipo de caixa. */
+                anchorZoomBounds(sph.r);
                 updateCam();
                 /* Notificar o Logo2D após o geo estar montado */
                 if (window.ATP_LOGO2D && window.ATP_LOGO2D.onGeoReady) {

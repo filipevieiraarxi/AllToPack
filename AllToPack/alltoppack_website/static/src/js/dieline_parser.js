@@ -292,7 +292,21 @@
             if (a !== b) edges.push({ a: a, b: b, isFold: e.isFold });
         });
 
-        var FOLD_CORNER_SNAP = Math.min(20, SNAP * 5);
+        /* FEFCO_0422: a diagonal da lingueta de canto tem comprimento FIXO
+           (~19px na escala de referência, não depende de H/L/W) — mas
+           FOLD_CORNER_SNAP cresce com spanX/spanY do desenho inteiro (via
+           SNAP), que aumenta quando H cresce (mais zonas de parede/lingueta
+           maiores). A partir de H≈146 no produto de referência, essa
+           diagonal fixa fica ligeiramente ABAIXO do limiar crescente e é
+           colapsada por engano, apagando um vértice real e partindo a
+           forma de panel_7/8 (confirmado por simulação: 6 pontos → 4,
+           normal da face invertida, posição 3D da lingueta interior
+           completamente errada). Isolado a este tipo: um tecto mais baixo
+           e fixo evita a colisão sem alterar o comportamento dos outros
+           tipos (201/215/216/etc., que não têm esta geometria). */
+        var FOLD_CORNER_SNAP = (type === 'FEFCO_0422')
+            ? Math.min(12, SNAP * 5)
+            : Math.min(20, SNAP * 5);
         (function collapseShortCuts() {
             var foldEndpts = {};
             edges.forEach(function (e) {
@@ -668,6 +682,52 @@
             else if (n._depth === 1 && n.isFoldEdge && isVertAxis) n.animGroup = 1;
             else                  n.animGroup = 0;
         });
+    }
+
+    /* ── Utilitário genérico: troca o root da árvore de dobras para
+       newRootKey, invertendo APENAS a cadeia de ancestrais entre o root
+       actual e newRootKey (nunca uma BFS completa por nodes._adj — essa
+       abordagem foi tentada e rejeitada: nodes._adj inclui adjacência
+       física total (corte+vinco), e uma BFS a partir do novo root "rouba"
+       ramos legítimos ao longo do caminho mais curto, em vez de só inverter
+       a cadeia real da árvore de dobras). Usado por templateFEFCO_0422
+       para pôr a parede de topo como p0 (pedido do cliente: vista
+       planificada t=0 deve mostrar essa parede de frente). */
+    function _rerootTreeTo(nodes, newRootKey) {
+        var adj = nodes._adj || {};
+        var nodeByKey = {};
+        nodes.forEach(function(n) { nodeByKey[n.key] = n; });
+        var newRoot = nodeByKey[newRootKey];
+        if (!newRoot) return;
+
+        var oldRoot = nodes.filter(function(n) { return n.parentKey == null; })[0];
+        if (!oldRoot) return;
+        var chain = [];
+        var cur = newRoot;
+        while (cur) {
+            chain.push(cur);
+            if (cur.parentKey == null) break;
+            cur = nodeByKey[cur.parentKey];
+        }
+        if (!chain.length || chain[chain.length - 1].key !== oldRoot.key) return;
+
+        function edgeBetween(aKey, bKey) {
+            var links = adj[aKey] || [];
+            for (var i = 0; i < links.length; i++) {
+                if (links[i].otherKey === bKey) return links[i].edge;
+            }
+            return null;
+        }
+        for (var i = 0; i < chain.length - 1; i++) {
+            var node = chain[i + 1];
+            var newParentNode = chain[i];
+            node._rerooted = true;
+            node.parentKey = newParentNode.key;
+            node.edge = edgeBetween(node.key, newParentNode.key) || node.edge;
+        }
+        newRoot._rerooted = true;
+        newRoot.parentKey = null;
+        newRoot.edge = null;
     }
 
     /* ── Utilitário RSC: escolhe como root a parede do tubo (grau máximo
@@ -1982,20 +2042,91 @@
         }
 
         nodes.forEach(function(n){if(n.parentKey==null)return;var pn=nodeByKey[n.parentKey];if(!pn)return;var b=fullSharedEdge(n,pn);if(b)n.edge=b;});
-        var p1node=nodeByKey['panel_1'];
-        if(p1node&&p1node.edge){
+        /* O nó que faz de "parede de fundo" (para onde as linguetas de
+           panel_3/panel_4 saltam) não tem label estável — assignKeys()
+           ordena por área e as 2 paredes compridas (topo/fundo) têm área
+           quase idêntica, por isso pequenas diferenças de arredondamento
+           ao escalar podem trocar qual delas fica 'panel_1' vs 'panel_2'
+           (confirmado: deixava de bater com a tolerância de 10px e a troca
+           de pai deixava de acontecer no resize). Em vez de assumir
+           'panel_1', procura-se entre os filhos horizontais de panel_0 o
+           que tem a aresta mais próxima, em Y, da aresta das linguetas
+           candidatas — é geometricamente estável a qualquer escala.
+           Esta aproximação está ela própria caminhando para a lingueta,
+           em vez de a lingueta caminhar para uma referência fixa. */
+        var lidCandidateYs=[];
+        nodes.forEach(function(n){
+            if(n.parentKey!=='panel_3'&&n.parentKey!=='panel_4')return;
+            var e=n.edge; if(!e)return;
+            if(Math.abs(e.x2-e.x1)<=Math.abs(e.y2-e.y1))return;
+            lidCandidateYs.push((e.y1+e.y2)/2);
+        });
+        var wallNodes=nodes.filter(function(n){
+            if(n.parentKey!=='panel_0')return false;
+            var e=n.edge; if(!e)return false;
+            return Math.abs(e.x2-e.x1)>Math.abs(e.y2-e.y1);
+        });
+        var p1node=null, bestWallDist=Infinity;
+        wallNodes.forEach(function(n){
+            var wy=(n.edge.y1+n.edge.y2)/2;
+            lidCandidateYs.forEach(function(ly){
+                var d=Math.abs(wy-ly);
+                if(d<bestWallDist){bestWallDist=d;p1node=n;}
+            });
+        });
+        if(p1node&&p1node.edge&&bestWallDist<=10){
             var lidBotY=(p1node.edge.y1+p1node.edge.y2)/2;
             nodes.forEach(function(n){
                 if(n.parentKey!=='panel_3'&&n.parentKey!=='panel_4')return;
                 var e=n.edge; if(!e)return;
                 if(Math.abs((e.y1+e.y2)/2-lidBotY)>10)return;
                 if(Math.abs(e.x2-e.x1)<=Math.abs(e.y2-e.y1))return;
-                n.parentKey='panel_1'; n.edge=fullSharedEdge(n,p1node)||e;
+                n.parentKey=p1node.key; n.edge=fullSharedEdge(n,p1node)||e;
             });
         }
         nodes.forEach(function(n){n.foldSign=-1;});
         var animMap={'panel_0':0,'panel_1':0,'panel_2':0,'panel_7':0,'panel_9':0,'panel_8':0,'panel_10':0,'panel_3':1,'panel_4':1,'panel_11':1,'panel_12':1,'panel_5':1,'panel_6':1};
         nodes.forEach(function(n){n.animGroup=animMap[n.key]!==undefined?animMap[n.key]:0;});
+
+        /* ── Troca de root (pedido do cliente): o novo p0 passa a ser a
+           parede comprida de TOPO (actual panel_1 na maioria dos casos,
+           mas identificada por GEOMETRIA — largura ≥70% da largura do
+           root — porque o rótulo panel_N atribuído por assignKeys() não é
+           estável entre execuções quando duas paredes têm área idêntica,
+           como acontece aqui entre a parede de topo e a de fundo).
+           Mantém a dobragem actual inalterada (não mexe em foldSign/
+           animMap acima, só troca qual nó é o root da árvore). As abas de
+           canto da nova parede-root (filhas directas dela no desenho)
+           ficam, na árvore resultante, filhas directas do root fixo — sem
+           correcção adicional aqui, a sua POSIÇÃO 3D após dobra fica
+           incorrecta (confirmado por simulação; ver memória "FEFCO_0422
+           fold signature"), só a orientação bate certo. Ainda por
+           resolver — próximo passo desta alteração, não â fazer agora. */
+        var rootNode0422 = nodes.filter(function(n){return n.parentKey==null;})[0];
+        var rootBB = rootNode0422 ? bbox(rootNode0422.points) : null;
+        var longWalls = (rootNode0422 && rootBB) ? nodes.filter(function(n){
+            if (n.parentKey !== rootNode0422.key) return false;
+            var b = bbox(n.points);
+            return (b.x1 - b.x0) >= 0.7 * (rootBB.x1 - rootBB.x0);
+        }) : [];
+        var topWall = longWalls.slice().sort(function(a,b){
+            return polyCentroid(a.points).y - polyCentroid(b.points).y;
+        })[0];
+        if (topWall) {
+            var baseKeyBeforeReroot = topWall.parentKey;
+            _rerootTreeTo(nodes, topWall.key);
+            var nodeByKeyFinal = {};
+            nodes.forEach(function(n){nodeByKeyFinal[n.key]=n;});
+            nodes.forEach(function(n){
+                if (!n._rerooted) return;
+                n.foldSign = -1;
+            });
+            /* A base (filha directa do novo root) tem de dobrar na direcção
+               oposta à do resto dos nós re-enraizados, senão fecha "para
+               trás" em vez de para a frente (confirmado visualmente). */
+            var baseNode0422 = nodeByKeyFinal[baseKeyBeforeReroot];
+            if (baseNode0422) baseNode0422.foldSign = 1;
+        }
     }
 
     /* ── TemplateMapper FEFCO_0425 ─────────────────────────────── */
